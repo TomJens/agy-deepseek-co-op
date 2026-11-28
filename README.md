@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./assets/logo.svg" alt="Deepseek Co-Op Logo" width="96" height="96" />
+</p>
+
 # Deepseek Co-Op (Antigravity Plugin v0.1.0)
 
 [中文](#中文) | [English](#english)
@@ -107,6 +111,8 @@ An Orchestrator-style Antigravity plugin pairing **Gemini (Planner & Reviewer)**
 
 ```text
 agy-deepseek-co-op/
+├── assets/
+│   └── logo.svg
 ├── plugin.json
 ├── mcp_config.json
 ├── install.mjs
