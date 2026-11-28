@@ -3,164 +3,864 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Deepseek Co-Op Settings</title>
+  <title>Deepseek Co-Op</title>
   <style>
-    * { box-sizing: border-box; }
+    :root {
+      --bg-page: var(--color-background-primary, #f8f9fb);
+      --bg-surface: var(--color-background-secondary, #ffffff);
+      --bg-subtle: var(--color-background-tertiary, #f1f3f7);
+      --bg-input: var(--color-background-primary, #ffffff);
+      --border: var(--color-border-primary, #dfe3eb);
+      --border-strong: #c5ccd8;
+      --text-primary: var(--color-text-primary, #111827);
+      --text-secondary: var(--color-text-secondary, #4b5563);
+      --text-muted: var(--color-text-tertiary, #5b6472);
+
+      --accent: #3b5bff;
+      --accent-hover: #2c49e0;
+      --accent-soft: rgba(59, 91, 255, 0.1);
+      --accent-text: #ffffff;
+      --sky: #0ea5e9;
+
+      --status-ok: var(--color-text-success, #137333);
+      --status-ok-bg: rgba(19, 115, 51, 0.1);
+      --status-run: #2563eb;
+      --status-run-bg: rgba(37, 99, 235, 0.1);
+      --status-err: var(--color-text-danger, #c5221f);
+      --status-err-bg: rgba(197, 34, 31, 0.1);
+
+      --font-ui: var(--font-sans, "Segoe UI Variable", "Inter", system-ui, -apple-system, sans-serif);
+      --font-code: var(--font-mono, "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace);
+
+      --text-brand: 1.125rem;
+      --text-heading: 0.9375rem;
+      --text-body: 0.875rem;
+      --text-sm: 0.8125rem;
+
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 10px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-page: var(--color-background-primary, #111318);
+        --bg-surface: var(--color-background-secondary, #171a21);
+        --bg-subtle: var(--color-background-tertiary, #1f242e);
+        --bg-input: var(--color-background-primary, #111318);
+        --border: var(--color-border-primary, #2a303c);
+        --border-strong: #3b4354;
+        --text-primary: var(--color-text-primary, #f3f5f8);
+        --text-secondary: var(--color-text-secondary, #b1b9c8);
+        --text-muted: var(--color-text-tertiary, #949eae);
+
+        --accent: #5c7cfa;
+        --accent-hover: #748ffc;
+        --accent-soft: rgba(92, 124, 250, 0.16);
+        --accent-text: #ffffff;
+        --sky: #38bdf8;
+
+        --status-ok: #4ade80;
+        --status-ok-bg: rgba(74, 222, 128, 0.14);
+        --status-run: #60a5fa;
+        --status-run-bg: rgba(96, 165, 250, 0.16);
+        --status-err: #f87171;
+        --status-err-bg: rgba(248, 113, 113, 0.14);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg-page: var(--color-background-primary, #111318);
+      --bg-surface: var(--color-background-secondary, #171a21);
+      --bg-subtle: var(--color-background-tertiary, #1f242e);
+      --bg-input: var(--color-background-primary, #111318);
+      --border: var(--color-border-primary, #2a303c);
+      --border-strong: #3b4354;
+      --text-primary: var(--color-text-primary, #f3f5f8);
+      --text-secondary: var(--color-text-secondary, #b1b9c8);
+      --text-muted: var(--color-text-tertiary, #949eae);
+
+      --accent: #5c7cfa;
+      --accent-hover: #748ffc;
+      --accent-soft: rgba(92, 124, 250, 0.16);
+      --accent-text: #ffffff;
+      --sky: #38bdf8;
+
+      --status-ok: #4ade80;
+      --status-ok-bg: rgba(74, 222, 128, 0.14);
+      --status-run: #60a5fa;
+      --status-run-bg: rgba(96, 165, 250, 0.16);
+      --status-err: #f87171;
+      --status-err-bg: rgba(248, 113, 113, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
     body {
       margin: 0;
-      padding: 16px;
-      background: var(--color-background-primary, #ffffff);
-      color: var(--color-text-primary, #1f1f1f);
-      font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
-      font-size: 13px;
+      padding: 0;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      font-family: var(--font-ui);
+      font-size: var(--text-body);
       line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
-    .container { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
-    .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .title { font-size: 16px; font-weight: 600; margin: 0; }
-    .badge {
-      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
-      background: var(--color-background-info, #e8f0fe);
-      color: var(--color-text-info, #1a73e8);
+
+    .top-rail {
+      height: 3px;
+      width: 100%;
+      background: linear-gradient(90deg, var(--sky) 0%, var(--accent) 100%);
     }
-    .card {
-      background: var(--color-background-secondary, #f7f8fa);
-      border: 1px solid var(--color-border-primary, #e2e4e8);
-      border-radius: 10px;
-      padding: 14px;
+
+    .masthead {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--bg-page);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .masthead-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: var(--text-brand);
+      font-weight: 650;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .brand-version {
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .route-summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      min-width: 0;
+    }
+
+    .route-summary strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .route-arrow {
+      width: 16px;
+      height: 16px;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .route-model {
+      font-family: var(--font-code);
+      font-size: var(--text-sm);
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 220px;
+    }
+
+    .workspace {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 24px 20px 36px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 32px;
+      align-items: start;
+    }
+
+    .pane {
       display: flex;
       flex-direction: column;
+      gap: 20px;
+      min-width: 0;
+    }
+
+    .pane-tasks {
+      padding-left: 32px;
+      border-left: 1px solid var(--border);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
       gap: 12px;
     }
-    .card h2 { font-size: 13px; font-weight: 600; margin: 0; color: var(--color-text-primary, #1f1f1f); }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
-    label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--color-text-secondary, #5f6368); }
-    input, select {
-      width: 100%;
-      padding: 7px 9px;
-      border-radius: 6px;
-      border: 1px solid var(--color-border-primary, #d0d5dd);
-      background: var(--color-background-primary, #ffffff);
-      color: var(--color-text-primary, #1f1f1f);
-      font: inherit;
+
+    .section-title {
+      margin: 0;
+      font-size: var(--text-heading);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
     }
-    input:focus, select:focus {
-      outline: 2px solid var(--color-ring-primary, #1a73e8);
-      outline-offset: -1px;
+
+    .section-meta {
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
     }
-    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .btn {
-      padding: 6px 12px;
-      border-radius: 6px;
-      border: 1px solid var(--color-border-primary, #d0d5dd);
-      background: var(--color-background-primary, #ffffff);
-      color: var(--color-text-primary, #1f1f1f);
-      font: inherit;
-      font-weight: 500;
-      cursor: pointer;
+
+    .section-desc {
+      margin: 0;
+      font-size: var(--text-body);
+      color: var(--text-secondary);
+      max-width: 60ch;
     }
-    .btn.primary {
-      background: var(--color-text-info, #1a73e8);
-      border-color: transparent;
-      color: #ffffff;
-    }
-    .btn.danger {
-      color: var(--color-text-danger, #d93025);
-      border-color: var(--color-border-danger, #f2b8b5);
-    }
-    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .status { font-size: 12px; color: var(--color-text-secondary, #5f6368); }
-    .status.ok { color: var(--color-text-success, #188038); }
-    .status.err { color: var(--color-text-danger, #d93025); }
-    .task-list { display: flex; flex-direction: column; gap: 8px; }
-    .task-item {
-      border: 1px solid var(--color-border-primary, #e2e4e8);
-      background: var(--color-background-primary, #ffffff);
-      border-radius: 8px;
-      padding: 10px;
+
+    .field-group {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 14px;
     }
-    .task-meta { display: flex; align-items: center; justify-content: space-between; font-size: 12px; gap: 8px; }
-    .pill {
-      font-size: 11px; padding: 1px 7px; border-radius: 999px; font-weight: 600;
-      background: var(--color-background-tertiary, #eef0f4);
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
     }
-    .pill.running { background: var(--color-background-info, #e8f0fe); color: var(--color-text-info, #1a73e8); }
-    .pill.completed { background: var(--color-background-success, #e6f4ea); color: var(--color-text-success, #188038); }
-    .pill.failed, .pill.cancelled, .pill.timed_out { background: var(--color-background-danger, #fce8e6); color: var(--color-text-danger, #d93025); }
-    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; color: var(--color-text-secondary, #5f6368); word-break: break-all; }
-    .hint { font-size: 11px; color: var(--color-text-tertiary, #70757a); margin: 0; }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .field-label {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding: 3px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+
+    .segmented input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .segmented label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 7px 6px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .segmented label:hover {
+      color: var(--text-primary);
+    }
+
+    .segmented input:checked + label {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .segmented input:focus-visible + label {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .segmented-compact {
+      display: inline-grid;
+      grid-template-columns: repeat(3, auto);
+      padding: 2px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+
+    .segmented-compact label {
+      padding: 4px 10px;
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-family: var(--font-ui);
+      font-size: var(--text-body);
+      line-height: 1.4;
+      transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+    }
+
+    input[type="text"].is-code {
+      font-family: var(--font-code);
+      font-size: var(--text-sm);
+    }
+
+    input[type="number"] {
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="text"]:hover,
+    input[type="number"]:hover {
+      border-color: var(--border-strong);
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 2px 0;
+    }
+
+    .actions-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 4px;
+    }
+
+    .status-line {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .status-line.ok {
+      color: var(--status-ok);
+      font-weight: 500;
+    }
+
+    .status-line.err {
+      color: var(--status-err);
+      font-weight: 500;
+    }
+
+    .status-line.dirty {
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 9px 16px;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-family: var(--font-ui);
+      font-size: var(--text-body);
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 160ms var(--ease-out), transform 140ms var(--ease-out), opacity 160ms var(--ease-out);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-text {
+      appearance: none;
+      border: none;
+      background: transparent;
+      padding: 4px 6px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-ui);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+    }
+
+    .btn-text:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .btn-text.danger {
+      color: var(--status-err);
+    }
+
+    .btn-text.danger:hover {
+      background: var(--status-err-bg);
+    }
+
+    .footnote {
+      margin: 0;
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      max-width: 62ch;
+    }
+
+    .tasks-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .task-feed {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--border);
+    }
+
+    .task-row {
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .task-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .task-identity {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .task-id {
+      font-family: var(--font-code);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .task-model {
+      font-family: var(--font-code);
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+    }
+
+    .task-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .state-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .state-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .state-cell.running {
+      color: var(--status-run);
+    }
+
+    .state-cell.running .state-dot {
+      background: var(--status-run);
+    }
+
+    .state-cell.completed {
+      color: var(--status-ok);
+    }
+
+    .state-cell.completed .state-dot {
+      background: var(--status-ok);
+    }
+
+    .state-cell.failed,
+    .state-cell.cancelled,
+    .state-cell.timed_out {
+      color: var(--status-err);
+    }
+
+    .state-cell.failed .state-dot,
+    .state-cell.cancelled .state-dot,
+    .state-cell.timed_out .state-dot {
+      background: var(--status-err);
+    }
+
+    .task-prompt {
+      margin: 0;
+      font-size: var(--text-body);
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .task-sub {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-family: var(--font-code);
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+    }
+
+    .task-path {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .task-time {
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .task-logs {
+      margin-top: 4px;
+    }
+
+    .task-logs summary {
+      cursor: pointer;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-secondary);
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      user-select: none;
+    }
+
+    .task-logs summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .task-logs summary::before {
+      content: "+";
+      font-family: var(--font-code);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .task-logs[open] summary::before {
+      content: "-";
+    }
+
+    .log-output {
+      margin: 8px 0 0;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-family: var(--font-code);
+      font-size: var(--text-sm);
+      line-height: 1.45;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 220px;
+      overflow: auto;
+    }
+
+    .empty-state {
+      padding: 28px 16px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .empty-title {
+      margin: 0;
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .empty-copy {
+      margin: 0;
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      max-width: 48ch;
+    }
+
+    @media (max-width: 780px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        gap: 28px;
+        padding: 18px 16px 28px;
+      }
+
+      .pane-tasks {
+        padding-left: 0;
+        padding-top: 24px;
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+
+      .masthead-inner {
+        padding: 12px 16px;
+      }
+
+      .route-summary {
+        display: none;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .field-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .segmented:not(.segmented-compact) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .actions-bar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .btn-primary {
+        width: 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="header">
-      <h1 class="title">Deepseek Co-Op Orchestrator</h1>
-      <span class="badge">v0.1.0</span>
-    </div>
+  <div class="top-rail" aria-hidden="true"></div>
 
-    <div class="card">
-      <h2>Executor Model & Runtime Settings</h2>
-      <div class="grid">
-        <label>
-          Executor Model (DeepSeek)
-          <select id="modelPreset">
-            <option value="deepseek-flash">DeepSeek V4.1 Flash (deepseek-flash)</option>
-            <option value="deepseek-chat">DeepSeek Chat (deepseek-chat)</option>
-            <option value="deepseek-reasoner">DeepSeek Reasoner (deepseek-reasoner)</option>
-            <option value="__custom__">Custom model ID...</option>
-          </select>
-        </label>
-        <label>
-          Model ID
-          <input id="modelId" type="text" placeholder="deepseek-flash" />
-        </label>
-        <label>
-          Provider Route
-          <input id="provider" type="text" placeholder="deepseek-official" />
-        </label>
-        <label>
-          Timeout (seconds)
-          <input id="timeoutSeconds" type="number" min="30" max="1800" step="30" />
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 128 128" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="gGrad" x1="20" y1="24" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#38BDF8" />
+              <stop offset="100%" stop-color="#3B82F6" />
+            </linearGradient>
+            <linearGradient id="dGrad" x1="64" y1="68" x2="112" y2="98" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#4D6BFE" />
+              <stop offset="100%" stop-color="#6366F1" />
+            </linearGradient>
+          </defs>
+          <path d="M 56 23 A 42 42 0 0 1 103 55" stroke="#38BDF8" stroke-width="5.5" stroke-linecap="round" />
+          <path d="M 96 52 L 104 58 L 106 48" stroke="#4D6BFE" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M 72 105 A 42 42 0 0 1 25 73" stroke="#6366F1" stroke-width="5.5" stroke-linecap="round" />
+          <path d="M 32 76 L 24 70 L 22 80" stroke="#3B82F6" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M38 24 C39.5 34, 46 40.5, 56 42 C46 43.5, 39.5 50, 38 60 C36.5 50, 30 43.5, 20 42 C30 40.5, 36.5 34, 38 24 Z" fill="url(#gGrad)" />
+          <path d="M62 84 C62 71, 74 66, 86 70 C92 72, 96 76, 99 79 C102 74, 107 71, 112 72 C110 76, 108 80, 105 83 C108 86, 110 90, 111 94 C106 93, 101 90, 98 86 C93 94, 83 98, 73 96 C66 94, 62 90, 62 84 Z" fill="url(#dGrad)" />
+          <circle cx="73" cy="81" r="2.8" fill="#FFFFFF" />
+        </svg>
+        <h1 class="brand-title">Deepseek Co-Op</h1>
+        <span class="brand-version">0.1.2</span>
+      </div>
+
+      <div class="route-summary" aria-label="Active orchestrator route">
+        <span><strong>Gemini</strong> Planner</span>
+        <svg class="route-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M3 8h10M9.5 4.5L13 8l-3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span id="activeModelSummary" class="route-model">deepseek-flash</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="pane" aria-labelledby="configHeading">
+      <div class="section-head">
+        <h2 id="configHeading" class="section-title">Executor configuration</h2>
+        <span class="section-meta">Runtime patch</span>
+      </div>
+      <p class="section-desc">
+        Choose the DeepSeek model and isolated runtime paths used whenever Antigravity delegates coding steps to DSH.
+      </p>
+
+      <div class="field-group">
+        <div class="field">
+          <span class="field-label">Model preset</span>
+          <div class="segmented" role="radiogroup" aria-label="Executor model preset">
+            <input type="radio" name="modelPreset" id="presetFlash" value="deepseek-flash" checked />
+            <label for="presetFlash">V4.1 Flash</label>
+            <input type="radio" name="modelPreset" id="presetChat" value="deepseek-chat" />
+            <label for="presetChat">Chat</label>
+            <input type="radio" name="modelPreset" id="presetReasoner" value="deepseek-reasoner" />
+            <label for="presetReasoner">Reasoner</label>
+            <input type="radio" name="modelPreset" id="presetCustom" value="__custom__" />
+            <label for="presetCustom">Custom</label>
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <label class="field">
+            <span class="field-label">Model ID</span>
+            <input id="modelId" class="is-code" type="text" placeholder="deepseek-flash" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span class="field-label">Provider route</span>
+            <input id="provider" class="is-code" type="text" placeholder="deepseek-official" autocomplete="off" />
+          </label>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="field-grid">
+          <label class="field">
+            <span class="field-label">Timeout (seconds)</span>
+            <input id="timeoutSeconds" type="number" min="30" max="1800" step="30" />
+          </label>
+          <label class="field">
+            <span class="field-label">DSH executable path</span>
+            <input id="dshBin" class="is-code" type="text" placeholder="dsh" autocomplete="off" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span class="field-label">Isolated DSH home directory</span>
+          <input id="dshHome" class="is-code" type="text" placeholder="~/.dsh-headless" autocomplete="off" />
         </label>
       </div>
-      <label>
-        Isolated DSH_HOME Directory
-        <input id="dshHome" type="text" />
-      </label>
-      <label>
-        DSH CLI Path (DSH_BIN)
-        <input id="dshBin" type="text" />
-      </label>
-      <div class="row">
-        <span id="saveStatus" class="status">Ready</span>
-        <div class="row">
-          <button id="refreshBtn" class="btn" type="button">Refresh</button>
-          <button id="saveBtn" class="btn primary" type="button">Save Settings</button>
+
+      <div class="actions-bar">
+        <span id="saveStatus" class="status-line">Ready</span>
+        <button id="saveBtn" class="btn-primary" type="button">Save configuration</button>
+      </div>
+
+      <p class="footnote">
+        Saved to the local MCP server and applied via a runtime --patch overlay on every headless invocation. Press Ctrl+S to save.
+      </p>
+    </section>
+
+    <section class="pane pane-tasks" aria-labelledby="tasksHeading">
+      <div class="section-head">
+        <h2 id="tasksHeading" class="section-title">Task monitor</h2>
+        <span id="taskCount" class="section-meta">0 tasks</span>
+      </div>
+
+      <div class="tasks-toolbar">
+        <div class="segmented segmented-compact" role="radiogroup" aria-label="Filter tasks by state">
+          <input type="radio" name="taskFilter" id="filterAll" value="all" checked />
+          <label for="filterAll">All</label>
+          <input type="radio" name="taskFilter" id="filterRunning" value="running" />
+          <label for="filterRunning">Running</label>
+          <input type="radio" name="taskFilter" id="filterDone" value="done" />
+          <label for="filterDone">Finished</label>
+        </div>
+        <button id="refreshBtn" class="btn-text" type="button">Refresh</button>
+      </div>
+
+      <div id="taskList" class="task-feed">
+        <div class="empty-state">
+          <p class="empty-title">No delegated tasks yet</p>
+          <p class="empty-copy">
+            Tasks dispatched from Antigravity via run_dsh_task or dispatch_dsh_task appear here with live status and output logs.
+          </p>
         </div>
       </div>
-      <p class="hint">
-        Settings are persisted on the local MCP server and applied via a runtime --patch overlay on every DSH invocation.
-      </p>
-    </div>
-
-    <div class="card">
-      <div class="row">
-        <h2>Recent DSH Tasks</h2>
-        <span id="taskCount" class="status">0 tasks</span>
-      </div>
-      <div id="taskList" class="task-list">
-        <p class="hint">No tasks dispatched in this server session yet.</p>
-      </div>
-    </div>
-  </div>
+    </section>
+  </main>
 
   <script>
     const pending = new Map();
     let nextId = 1;
+    let savedSnapshot = null;
+    let latestTasks = [];
+    let activeFilter = "all";
+    let pollTimer = null;
+    const isEmbedded = window.parent !== window;
 
     function applyTheme(ctx) {
       if (!ctx) return;
@@ -218,7 +918,6 @@
     });
 
     const el = {
-      modelPreset: document.getElementById("modelPreset"),
       modelId: document.getElementById("modelId"),
       provider: document.getElementById("provider"),
       timeoutSeconds: document.getElementById("timeoutSeconds"),
@@ -229,88 +928,242 @@
       refreshBtn: document.getElementById("refreshBtn"),
       taskList: document.getElementById("taskList"),
       taskCount: document.getElementById("taskCount"),
+      activeModelSummary: document.getElementById("activeModelSummary"),
+      presetRadios: Array.from(document.querySelectorAll('input[name="modelPreset"]')),
+      filterRadios: Array.from(document.querySelectorAll('input[name="taskFilter"]')),
     };
 
     const PRESETS = ["deepseek-flash", "deepseek-chat", "deepseek-reasoner"];
 
-    el.modelPreset.addEventListener("change", () => {
-      if (el.modelPreset.value !== "__custom__") {
-        el.modelId.value = el.modelPreset.value;
+    function setPresetRadio(modelValue) {
+      const target = PRESETS.includes(modelValue) ? modelValue : "__custom__";
+      for (const radio of el.presetRadios) {
+        radio.checked = radio.value === target;
       }
-    });
+    }
+
+    function readFormValues() {
+      return {
+        model: el.modelId.value.trim(),
+        provider: el.provider.value.trim(),
+        timeoutSeconds: Number(el.timeoutSeconds.value) || 300,
+        dshHome: el.dshHome.value.trim(),
+        dshBin: el.dshBin.value.trim(),
+      };
+    }
+
+    function updateDirtyState() {
+      el.activeModelSummary.textContent = el.modelId.value.trim() || "deepseek-flash";
+      if (!savedSnapshot) return;
+      const cur = readFormValues();
+      const changed =
+        cur.model !== savedSnapshot.model ||
+        cur.provider !== savedSnapshot.provider ||
+        cur.timeoutSeconds !== savedSnapshot.timeoutSeconds ||
+        cur.dshHome !== savedSnapshot.dshHome ||
+        cur.dshBin !== savedSnapshot.dshBin;
+      if (changed) {
+        setStatus("Unsaved changes", "dirty");
+      } else if (el.saveStatus.classList.contains("dirty")) {
+        setStatus("Ready");
+      }
+    }
+
+    for (const radio of el.presetRadios) {
+      radio.addEventListener("change", () => {
+        if (!radio.checked) return;
+        if (radio.value !== "__custom__") {
+          el.modelId.value = radio.value;
+        } else {
+          el.modelId.focus();
+          el.modelId.select();
+        }
+        updateDirtyState();
+      });
+    }
+
+    for (const radio of el.filterRadios) {
+      radio.addEventListener("change", () => {
+        if (!radio.checked) return;
+        activeFilter = radio.value;
+        renderTasks(latestTasks);
+      });
+    }
 
     el.modelId.addEventListener("input", () => {
-      const val = el.modelId.value.trim();
-      el.modelPreset.value = PRESETS.includes(val) ? val : "__custom__";
+      setPresetRadio(el.modelId.value.trim());
+      updateDirtyState();
     });
+
+    for (const input of [el.provider, el.timeoutSeconds, el.dshHome, el.dshBin]) {
+      input.addEventListener("input", updateDirtyState);
+    }
 
     function setStatus(text, kind) {
       el.saveStatus.textContent = text;
-      el.saveStatus.className = "status" + (kind ? " " + kind : "");
+      el.saveStatus.className = "status-line" + (kind ? " " + kind : "");
+    }
+
+    function formatStatusLabel(status) {
+      const labels = {
+        running: "Running",
+        completed: "Completed",
+        failed: "Failed",
+        cancelled: "Cancelled",
+        timed_out: "Timed out",
+      };
+      return labels[status] || status || "Unknown";
+    }
+
+    function updatePolling(tasks) {
+      const hasRunning = tasks.some((t) => t.status === "running");
+      if (hasRunning && isEmbedded && !pollTimer) {
+        pollTimer = setInterval(loadState, 4000);
+      } else if ((!hasRunning || !isEmbedded) && pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    function renderTasks(tasks) {
+      const filtered = tasks.filter((t) => {
+        if (activeFilter === "running") return t.status === "running";
+        if (activeFilter === "done") return t.status !== "running";
+        return true;
+      });
+
+      const runningCount = tasks.filter((t) => t.status === "running").length;
+      el.taskCount.textContent = runningCount
+        ? `${runningCount} running, ${tasks.length} total`
+        : `${tasks.length} task${tasks.length === 1 ? "" : "s"}`;
+
+      if (!filtered.length) {
+        const title = tasks.length ? "No matching tasks" : "No delegated tasks yet";
+        const copy = tasks.length
+          ? "Switch the filter above to inspect tasks in other states."
+          : "Tasks dispatched from Antigravity via run_dsh_task or dispatch_dsh_task appear here with live status and output logs.";
+        el.taskList.innerHTML = `<div class="empty-state"><p class="empty-title">${title}</p><p class="empty-copy">${copy}</p></div>`;
+        return;
+      }
+
+      el.taskList.innerHTML = "";
+      for (const t of filtered) {
+        const row = document.createElement("article");
+        row.className = "task-row";
+
+        const top = document.createElement("div");
+        top.className = "task-top";
+
+        const identity = document.createElement("div");
+        identity.className = "task-identity";
+
+        const idEl = document.createElement("span");
+        idEl.className = "task-id";
+        idEl.textContent = t.id || "dsh-task";
+
+        const modelEl = document.createElement("span");
+        modelEl.className = "task-model";
+        modelEl.textContent = t.model || "deepseek-flash";
+
+        identity.appendChild(idEl);
+        identity.appendChild(modelEl);
+
+        const controls = document.createElement("div");
+        controls.className = "task-controls";
+
+        const stateCell = document.createElement("span");
+        stateCell.className = `state-cell ${t.status || ""}`;
+        const dot = document.createElement("span");
+        dot.className = "state-dot";
+        stateCell.appendChild(dot);
+        stateCell.appendChild(document.createTextNode(formatStatusLabel(t.status)));
+        controls.appendChild(stateCell);
+
+        if (t.status === "running") {
+          const cancelBtn = document.createElement("button");
+          cancelBtn.type = "button";
+          cancelBtn.className = "btn-text danger";
+          cancelBtn.textContent = "Cancel";
+          cancelBtn.onclick = () => cancelTask(t.id);
+          controls.appendChild(cancelBtn);
+        }
+
+        top.appendChild(identity);
+        top.appendChild(controls);
+
+        const prompt = document.createElement("p");
+        prompt.className = "task-prompt";
+        prompt.textContent = t.taskPreview || "(No prompt preview)";
+
+        const sub = document.createElement("div");
+        sub.className = "task-sub";
+
+        const pathEl = document.createElement("span");
+        pathEl.className = "task-path";
+        pathEl.title = t.workspaceDir || "";
+        pathEl.textContent = t.workspaceDir || "";
+
+        const timeEl = document.createElement("span");
+        timeEl.className = "task-time";
+        const exitPart = t.exitCode !== null && t.exitCode !== undefined ? `exit ${t.exitCode}, ` : "";
+        timeEl.textContent = `${exitPart}${t.elapsedSeconds ?? 0}s`;
+
+        sub.appendChild(pathEl);
+        sub.appendChild(timeEl);
+
+        row.appendChild(top);
+        row.appendChild(prompt);
+        row.appendChild(sub);
+
+        const stdout = (t.stdoutTail || "").trim();
+        const stderr = (t.stderrTail || "").trim();
+        if (stdout || stderr) {
+          const details = document.createElement("details");
+          details.className = "task-logs";
+          const summary = document.createElement("summary");
+          summary.textContent = stderr && !stdout ? "View error output" : "View output log";
+          const pre = document.createElement("pre");
+          pre.className = "log-output";
+          const blocks = [];
+          if (stdout) blocks.push(stdout);
+          if (stderr) blocks.push(`[stderr]\n${stderr}`);
+          pre.textContent = blocks.join("\n\n");
+          details.appendChild(summary);
+          details.appendChild(pre);
+          row.appendChild(details);
+        }
+
+        el.taskList.appendChild(row);
+      }
     }
 
     function renderState(state) {
       if (!state) return;
       if (state.settings) {
         const s = state.settings;
-        el.modelId.value = s.model || "deepseek-flash";
-        el.modelPreset.value = PRESETS.includes(el.modelId.value) ? el.modelId.value : "__custom__";
-        el.provider.value = s.provider || "deepseek-official";
-        el.timeoutSeconds.value = s.timeoutSeconds || 300;
-        el.dshHome.value = s.dshHome || "";
-        el.dshBin.value = s.dshBin || "dsh";
+        const normalized = {
+          model: s.model || "deepseek-flash",
+          provider: s.provider || "deepseek-official",
+          timeoutSeconds: Number(s.timeoutSeconds) || 300,
+          dshHome: s.dshHome || "",
+          dshBin: s.dshBin || "dsh",
+        };
+        savedSnapshot = normalized;
+        el.modelId.value = normalized.model;
+        setPresetRadio(normalized.model);
+        el.provider.value = normalized.provider;
+        el.timeoutSeconds.value = normalized.timeoutSeconds;
+        el.dshHome.value = normalized.dshHome;
+        el.dshBin.value = normalized.dshBin;
+        el.activeModelSummary.textContent = normalized.model;
       }
-      const tasks = Array.isArray(state.tasks) ? state.tasks : [];
-      el.taskCount.textContent = `${tasks.length} task${tasks.length === 1 ? "" : "s"}`;
-      if (!tasks.length) {
-        el.taskList.innerHTML = '<p class="hint">No tasks dispatched in this server session yet.</p>';
-        return;
-      }
-      el.taskList.innerHTML = "";
-      for (const t of tasks) {
-        const item = document.createElement("div");
-        item.className = "task-item";
-
-        const meta = document.createElement("div");
-        meta.className = "task-meta";
-        const left = document.createElement("span");
-        left.innerHTML = `<strong>${escapeHtml(t.id)}</strong> · ${escapeHtml(t.model || "deepseek-flash")}`;
-        const right = document.createElement("div");
-        right.className = "row";
-        const pill = document.createElement("span");
-        pill.className = `pill ${escapeHtml(t.status)}`;
-        pill.textContent = t.status;
-        right.appendChild(pill);
-        if (t.status === "running") {
-          const cancelBtn = document.createElement("button");
-          cancelBtn.className = "btn danger";
-          cancelBtn.textContent = "Cancel";
-          cancelBtn.onclick = () => cancelTask(t.id);
-          right.appendChild(cancelBtn);
-        }
-        meta.appendChild(left);
-        meta.appendChild(right);
-
-        const preview = document.createElement("div");
-        preview.textContent = t.taskPreview || "";
-        const dir = document.createElement("div");
-        dir.className = "mono";
-        dir.textContent = `${t.workspaceDir || ""} (${t.elapsedSeconds ?? 0}s)`;
-
-        item.appendChild(meta);
-        item.appendChild(preview);
-        item.appendChild(dir);
-        el.taskList.appendChild(item);
-      }
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? "").replace(/[&<>"']/g, (c) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[c]));
+      latestTasks = Array.isArray(state.tasks) ? state.tasks : [];
+      renderTasks(latestTasks);
+      updatePolling(latestTasks);
     }
 
     async function loadState() {
+      if (!isEmbedded) return;
       try {
         const res = await sendRequest("tools/call", { name: "app_get_state", arguments: {} });
         if (res && res.structuredContent) renderState(res.structuredContent);
@@ -320,21 +1173,22 @@
     }
 
     async function saveSettings() {
+      const payload = readFormValues();
+      if (!isEmbedded) {
+        savedSnapshot = payload;
+        el.activeModelSummary.textContent = payload.model || "deepseek-flash";
+        setStatus("Preview saved locally", "ok");
+        return;
+      }
       el.saveBtn.disabled = true;
       setStatus("Saving...");
       try {
         const res = await sendRequest("tools/call", {
           name: "app_save_settings",
-          arguments: {
-            model: el.modelId.value.trim(),
-            provider: el.provider.value.trim(),
-            timeoutSeconds: Number(el.timeoutSeconds.value) || 300,
-            dshHome: el.dshHome.value.trim(),
-            dshBin: el.dshBin.value.trim(),
-          },
+          arguments: payload,
         });
         if (res && res.structuredContent) renderState(res.structuredContent);
-        setStatus("Saved", "ok");
+        setStatus("Configuration saved", "ok");
       } catch (err) {
         setStatus("Save failed: " + err.message, "err");
       } finally {
@@ -343,6 +1197,11 @@
     }
 
     async function cancelTask(taskId) {
+      if (!isEmbedded) {
+        latestTasks = latestTasks.map((t) => (t.id === taskId ? { ...t, status: "cancelled", exitCode: 130 } : t));
+        renderTasks(latestTasks);
+        return;
+      }
       try {
         const res = await sendRequest("tools/call", {
           name: "app_cancel_task",
@@ -357,10 +1216,75 @@
     el.saveBtn.addEventListener("click", saveSettings);
     el.refreshBtn.addEventListener("click", loadState);
 
+    window.addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        saveSettings();
+      }
+    });
+
     (async () => {
+      const params = new URLSearchParams(window.location.search);
+      const forcedTheme = params.get("theme");
+      if (forcedTheme === "dark" || forcedTheme === "light") {
+        applyTheme({ theme: forcedTheme });
+      }
+
+      if (!isEmbedded) {
+        const demoState = {
+          settings: {
+            model: "deepseek-flash",
+            provider: "deepseek-official",
+            timeoutSeconds: 300,
+            dshHome: "E:\\Antigravity Workspace\\Co-op with Deepseek",
+            dshBin: "D:\\DSH Desktop\\resources\\runtime\\cli\\bin\\dsh.cmd",
+          },
+          tasks: params.get("demo") === "1"
+            ? [
+                {
+                  id: "dsh-7a3f1c",
+                  status: "running",
+                  model: "deepseek-flash",
+                  workspaceDir: "E:\\Antigravity Workspace\\Deepseek Co-Op Plugin",
+                  taskPreview: "Implement docs/dsh-plan/step-02.md: add structured git diff summary to MCP responses.",
+                  exitCode: null,
+                  elapsedSeconds: 18,
+                  stdoutTail: "Reading docs/dsh-plan/step-02.md...\nEditing skills/dsh-delegate/scripts/dsh-mcp-server.mjs",
+                  stderrTail: "",
+                },
+                {
+                  id: "dsh-4c91b2",
+                  status: "completed",
+                  model: "deepseek-flash",
+                  workspaceDir: "E:\\Antigravity Workspace\\Deepseek Co-Op Plugin",
+                  taskPreview: "Implement docs/dsh-plan/step-01.md: add task filtering and syntax validation tests.",
+                  exitCode: 0,
+                  elapsedSeconds: 42,
+                  stdoutTail: "Updated 2 files and verified with node --check. All checks passed.",
+                  stderrTail: "",
+                },
+                {
+                  id: "dsh-19e0a8",
+                  status: "failed",
+                  model: "deepseek-reasoner",
+                  workspaceDir: "E:\\Antigravity Workspace\\Sample App",
+                  taskPreview: "Migrate legacy API handler to ESM and run unit tests.",
+                  exitCode: 1,
+                  elapsedSeconds: 29,
+                  stdoutTail: "",
+                  stderrTail: "dsh: AUTH: Missing DEEPSEEK_API_KEY in isolated .env file.",
+                },
+              ]
+            : [],
+        };
+        renderState(demoState);
+        setStatus("Standalone preview");
+        return;
+      }
+
       try {
         const initRes = await sendRequest("ui/initialize", {
-          appInfo: { name: "Deepseek Co-Op", version: "0.1.0" },
+          appInfo: { name: "Deepseek Co-Op", version: "0.1.2" },
           appCapabilities: { availableDisplayModes: ["inline"] },
           protocolVersion: "2026-01-26",
         });
