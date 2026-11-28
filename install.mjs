@@ -7,12 +7,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 function parseArgs(argv) {
-  const opts = { dshBin: "dsh", dshHome: "" };
+  const opts = { dshBin: "dsh", dshHome: "", model: "" };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--dsh-bin" && argv[i + 1]) {
       opts.dshBin = argv[++i];
     } else if (argv[i] === "--dsh-home" && argv[i + 1]) {
       opts.dshHome = argv[++i];
+    } else if (argv[i] === "--model" && argv[i + 1]) {
+      opts.model = argv[++i];
     }
   }
   return opts;
@@ -32,31 +34,25 @@ function copyDir(src, dest) {
   }
 }
 
-const { dshBin, dshHome } = parseArgs(process.argv.slice(2));
+const { dshBin, dshHome, model } = parseArgs(process.argv.slice(2));
 const targetPluginDir = path.join(os.homedir(), ".gemini", "config", "plugins", "deepseek-co-op");
 
 if (path.resolve(__dirname) !== path.resolve(targetPluginDir)) {
   copyDir(__dirname, targetPluginDir);
 }
 
-const serverScriptPath = path.join(
-  targetPluginDir,
-  "skills",
-  "dsh-delegate",
-  "scripts",
-  "dsh-mcp-server.mjs"
-);
-
 const env = { DSH_BIN: dshBin };
-if (dshHome) {
-  env.DSH_HOME = dshHome;
-}
+if (dshHome) env.DSH_HOME = dshHome;
+if (model) env.DSH_MODEL = model;
 
 const mcpConfig = {
   mcpServers: {
     dsh: {
       command: process.execPath,
-      args: [serverScriptPath],
+      args: [
+        "${PLUGIN_ROOT}/skills/dsh-delegate/scripts/dsh-mcp-server.mjs",
+        "--data-dir=${PLUGIN_DATA}",
+      ],
       env,
     },
   },
@@ -68,6 +64,8 @@ fs.writeFileSync(
   "utf8"
 );
 
-console.log(`Installed deepseek-co-op plugin to: ${targetPluginDir}`);
+console.log(`Installed deepseek-co-op v0.1.0 to: ${targetPluginDir}`);
 console.log(`Configured MCP server using node: ${process.execPath}`);
-console.log(`DSH_BIN=${dshBin}${dshHome ? `, DSH_HOME=${dshHome}` : " (DSH_HOME defaults to ~/.dsh-headless)"}`);
+console.log(
+  `DSH_BIN=${dshBin}${dshHome ? `, DSH_HOME=${dshHome}` : " (DSH_HOME defaults to ~/.dsh-headless)"}${model ? `, DSH_MODEL=${model}` : ""}`
+);

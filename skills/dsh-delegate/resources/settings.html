@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deepseek Co-Op Settings</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--color-background-primary, #ffffff);
+      color: var(--color-text-primary, #1f1f1f);
+      font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .container { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .title { font-size: 16px; font-weight: 600; margin: 0; }
+    .badge {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+      background: var(--color-background-info, #e8f0fe);
+      color: var(--color-text-info, #1a73e8);
+    }
+    .card {
+      background: var(--color-background-secondary, #f7f8fa);
+      border: 1px solid var(--color-border-primary, #e2e4e8);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card h2 { font-size: 13px; font-weight: 600; margin: 0; color: var(--color-text-primary, #1f1f1f); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--color-text-secondary, #5f6368); }
+    input, select {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--color-border-primary, #d0d5dd);
+      background: var(--color-background-primary, #ffffff);
+      color: var(--color-text-primary, #1f1f1f);
+      font: inherit;
+    }
+    input:focus, select:focus {
+      outline: 2px solid var(--color-ring-primary, #1a73e8);
+      outline-offset: -1px;
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--color-border-primary, #d0d5dd);
+      background: var(--color-background-primary, #ffffff);
+      color: var(--color-text-primary, #1f1f1f);
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn.primary {
+      background: var(--color-text-info, #1a73e8);
+      border-color: transparent;
+      color: #ffffff;
+    }
+    .btn.danger {
+      color: var(--color-text-danger, #d93025);
+      border-color: var(--color-border-danger, #f2b8b5);
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status { font-size: 12px; color: var(--color-text-secondary, #5f6368); }
+    .status.ok { color: var(--color-text-success, #188038); }
+    .status.err { color: var(--color-text-danger, #d93025); }
+    .task-list { display: flex; flex-direction: column; gap: 8px; }
+    .task-item {
+      border: 1px solid var(--color-border-primary, #e2e4e8);
+      background: var(--color-background-primary, #ffffff);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .task-meta { display: flex; align-items: center; justify-content: space-between; font-size: 12px; gap: 8px; }
+    .pill {
+      font-size: 11px; padding: 1px 7px; border-radius: 999px; font-weight: 600;
+      background: var(--color-background-tertiary, #eef0f4);
+    }
+    .pill.running { background: var(--color-background-info, #e8f0fe); color: var(--color-text-info, #1a73e8); }
+    .pill.completed { background: var(--color-background-success, #e6f4ea); color: var(--color-text-success, #188038); }
+    .pill.failed, .pill.cancelled, .pill.timed_out { background: var(--color-background-danger, #fce8e6); color: var(--color-text-danger, #d93025); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; color: var(--color-text-secondary, #5f6368); word-break: break-all; }
+    .hint { font-size: 11px; color: var(--color-text-tertiary, #70757a); margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1 class="title">Deepseek Co-Op Orchestrator</h1>
+      <span class="badge">v0.1.0</span>
+    </div>
+
+    <div class="card">
+      <h2>Executor Model & Runtime Settings</h2>
+      <div class="grid">
+        <label>
+          Executor Model (DeepSeek)
+          <select id="modelPreset">
+            <option value="deepseek-flash">DeepSeek V4.1 Flash (deepseek-flash)</option>
+            <option value="deepseek-chat">DeepSeek Chat (deepseek-chat)</option>
+            <option value="deepseek-reasoner">DeepSeek Reasoner (deepseek-reasoner)</option>
+            <option value="__custom__">Custom model ID...</option>
+          </select>
+        </label>
+        <label>
+          Model ID
+          <input id="modelId" type="text" placeholder="deepseek-flash" />
+        </label>
+        <label>
+          Provider Route
+          <input id="provider" type="text" placeholder="deepseek-official" />
+        </label>
+        <label>
+          Timeout (seconds)
+          <input id="timeoutSeconds" type="number" min="30" max="1800" step="30" />
+        </label>
+      </div>
+      <label>
+        Isolated DSH_HOME Directory
+        <input id="dshHome" type="text" />
+      </label>
+      <label>
+        DSH CLI Path (DSH_BIN)
+        <input id="dshBin" type="text" />
+      </label>
+      <div class="row">
+        <span id="saveStatus" class="status">Ready</span>
+        <div class="row">
+          <button id="refreshBtn" class="btn" type="button">Refresh</button>
+          <button id="saveBtn" class="btn primary" type="button">Save Settings</button>
+        </div>
+      </div>
+      <p class="hint">
+        Settings are persisted on the local MCP server and applied via a runtime --patch overlay on every DSH invocation.
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <h2>Recent DSH Tasks</h2>
+        <span id="taskCount" class="status">0 tasks</span>
+      </div>
+      <div id="taskList" class="task-list">
+        <p class="hint">No tasks dispatched in this server session yet.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const pending = new Map();
+    let nextId = 1;
+
+    function applyTheme(ctx) {
+      if (!ctx) return;
+      if (ctx.theme) {
+        document.documentElement.dataset.theme = ctx.theme;
+        document.documentElement.style.colorScheme = ctx.theme;
+      }
+      if (ctx.styles && ctx.styles.variables) {
+        for (const [k, v] of Object.entries(ctx.styles.variables)) {
+          if (typeof v === "string") {
+            document.documentElement.style.setProperty(k, v);
+          }
+        }
+      }
+    }
+
+    function sendRequest(method, params) {
+      return new Promise((resolve, reject) => {
+        const id = nextId++;
+        pending.set(id, { resolve, reject });
+        window.parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+      });
+    }
+
+    function sendNotification(method, params) {
+      window.parent.postMessage(
+        params === undefined ? { jsonrpc: "2.0", method } : { jsonrpc: "2.0", method, params },
+        "*"
+      );
+    }
+
+    window.addEventListener("message", (event) => {
+      const msg = event.data;
+      if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0") return;
+
+      if (msg.id !== undefined && msg.method === "ping") {
+        window.parent.postMessage({ jsonrpc: "2.0", id: msg.id, result: {} }, "*");
+        return;
+      }
+
+      if (msg.id !== undefined && pending.has(msg.id)) {
+        const { resolve, reject } = pending.get(msg.id);
+        pending.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message || "RPC error"));
+        else resolve(msg.result);
+        return;
+      }
+
+      if (msg.method === "ui/notifications/host-context-changed") {
+        applyTheme(msg.params);
+      } else if (msg.method === "ui/notifications/tool-result") {
+        const data = msg.params && msg.params.structuredContent;
+        if (data) renderState(data);
+      }
+    });
+
+    const el = {
+      modelPreset: document.getElementById("modelPreset"),
+      modelId: document.getElementById("modelId"),
+      provider: document.getElementById("provider"),
+      timeoutSeconds: document.getElementById("timeoutSeconds"),
+      dshHome: document.getElementById("dshHome"),
+      dshBin: document.getElementById("dshBin"),
+      saveStatus: document.getElementById("saveStatus"),
+      saveBtn: document.getElementById("saveBtn"),
+      refreshBtn: document.getElementById("refreshBtn"),
+      taskList: document.getElementById("taskList"),
+      taskCount: document.getElementById("taskCount"),
+    };
+
+    const PRESETS = ["deepseek-flash", "deepseek-chat", "deepseek-reasoner"];
+
+    el.modelPreset.addEventListener("change", () => {
+      if (el.modelPreset.value !== "__custom__") {
+        el.modelId.value = el.modelPreset.value;
+      }
+    });
+
+    el.modelId.addEventListener("input", () => {
+      const val = el.modelId.value.trim();
+      el.modelPreset.value = PRESETS.includes(val) ? val : "__custom__";
+    });
+
+    function setStatus(text, kind) {
+      el.saveStatus.textContent = text;
+      el.saveStatus.className = "status" + (kind ? " " + kind : "");
+    }
+
+    function renderState(state) {
+      if (!state) return;
+      if (state.settings) {
+        const s = state.settings;
+        el.modelId.value = s.model || "deepseek-flash";
+        el.modelPreset.value = PRESETS.includes(el.modelId.value) ? el.modelId.value : "__custom__";
+        el.provider.value = s.provider || "deepseek-official";
+        el.timeoutSeconds.value = s.timeoutSeconds || 300;
+        el.dshHome.value = s.dshHome || "";
+        el.dshBin.value = s.dshBin || "dsh";
+      }
+      const tasks = Array.isArray(state.tasks) ? state.tasks : [];
+      el.taskCount.textContent = `${tasks.length} task${tasks.length === 1 ? "" : "s"}`;
+      if (!tasks.length) {
+        el.taskList.innerHTML = '<p class="hint">No tasks dispatched in this server session yet.</p>';
+        return;
+      }
+      el.taskList.innerHTML = "";
+      for (const t of tasks) {
+        const item = document.createElement("div");
+        item.className = "task-item";
+
+        const meta = document.createElement("div");
+        meta.className = "task-meta";
+        const left = document.createElement("span");
+        left.innerHTML = `<strong>${escapeHtml(t.id)}</strong> · ${escapeHtml(t.model || "deepseek-flash")}`;
+        const right = document.createElement("div");
+        right.className = "row";
+        const pill = document.createElement("span");
+        pill.className = `pill ${escapeHtml(t.status)}`;
+        pill.textContent = t.status;
+        right.appendChild(pill);
+        if (t.status === "running") {
+          const cancelBtn = document.createElement("button");
+          cancelBtn.className = "btn danger";
+          cancelBtn.textContent = "Cancel";
+          cancelBtn.onclick = () => cancelTask(t.id);
+          right.appendChild(cancelBtn);
+        }
+        meta.appendChild(left);
+        meta.appendChild(right);
+
+        const preview = document.createElement("div");
+        preview.textContent = t.taskPreview || "";
+        const dir = document.createElement("div");
+        dir.className = "mono";
+        dir.textContent = `${t.workspaceDir || ""} (${t.elapsedSeconds ?? 0}s)`;
+
+        item.appendChild(meta);
+        item.appendChild(preview);
+        item.appendChild(dir);
+        el.taskList.appendChild(item);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    async function loadState() {
+      try {
+        const res = await sendRequest("tools/call", { name: "app_get_state", arguments: {} });
+        if (res && res.structuredContent) renderState(res.structuredContent);
+      } catch (err) {
+        setStatus("Load failed: " + err.message, "err");
+      }
+    }
+
+    async function saveSettings() {
+      el.saveBtn.disabled = true;
+      setStatus("Saving...");
+      try {
+        const res = await sendRequest("tools/call", {
+          name: "app_save_settings",
+          arguments: {
+            model: el.modelId.value.trim(),
+            provider: el.provider.value.trim(),
+            timeoutSeconds: Number(el.timeoutSeconds.value) || 300,
+            dshHome: el.dshHome.value.trim(),
+            dshBin: el.dshBin.value.trim(),
+          },
+        });
+        if (res && res.structuredContent) renderState(res.structuredContent);
+        setStatus("Saved", "ok");
+      } catch (err) {
+        setStatus("Save failed: " + err.message, "err");
+      } finally {
+        el.saveBtn.disabled = false;
+      }
+    }
+
+    async function cancelTask(taskId) {
+      try {
+        const res = await sendRequest("tools/call", {
+          name: "app_cancel_task",
+          arguments: { taskId },
+        });
+        if (res && res.structuredContent) renderState(res.structuredContent);
+      } catch (err) {
+        setStatus("Cancel failed: " + err.message, "err");
+      }
+    }
+
+    el.saveBtn.addEventListener("click", saveSettings);
+    el.refreshBtn.addEventListener("click", loadState);
+
+    (async () => {
+      try {
+        const initRes = await sendRequest("ui/initialize", {
+          appInfo: { name: "Deepseek Co-Op", version: "0.1.0" },
+          appCapabilities: { availableDisplayModes: ["inline"] },
+          protocolVersion: "2026-01-26",
+        });
+        applyTheme(initRes && initRes.hostContext);
+        sendNotification("ui/notifications/initialized");
+        await loadState();
+      } catch (err) {
+        setStatus("Init error: " + err.message, "err");
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -3,7 +3,8 @@
     "dsh": {
       "command": "node",
       "args": [
-        "./skills/dsh-delegate/scripts/dsh-mcp-server.mjs"
+        "${PLUGIN_ROOT}/skills/dsh-delegate/scripts/dsh-mcp-server.mjs",
+        "--data-dir=${PLUGIN_DATA}"
       ],
       "env": {
         "DSH_BIN": "dsh"
