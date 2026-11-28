@@ -23,8 +23,8 @@ An Antigravity plugin for **Gemini (Planner & Reviewer) + DeepSeek Harness (Exec
 
 1. Clone this repository:
    ```bash
-   git clone https://github.com/TomJens/deepseek-co-op.git
-   cd deepseek-co-op
+   git clone https://github.com/TomJens/agy-deepseek-co-op.git
+   cd agy-deepseek-co-op
    ```
 
 2. Run the zero-dependency installer (copies the plugin to `~/.gemini/config/plugins/deepseek-co-op` and writes your local absolute paths into `mcp_config.json`):
