@@ -332,6 +332,7 @@
     }
 
     input[type="text"],
+    input[type="password"],
     input[type="number"] {
       width: 100%;
       padding: 8px 10px;
@@ -345,7 +346,8 @@
       transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
     }
 
-    input[type="text"].is-code {
+    input[type="text"].is-code,
+    input[type="password"].is-code {
       font-family: var(--font-code);
       font-size: var(--text-sm);
     }
@@ -355,15 +357,60 @@
     }
 
     input[type="text"]:hover,
+    input[type="password"]:hover,
     input[type="number"]:hover {
       border-color: var(--border-strong);
     }
 
     input[type="text"]:focus,
+    input[type="password"]:focus,
     input[type="number"]:focus {
       outline: none;
       border-color: var(--accent);
       box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .field-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .key-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+    }
+
+    .key-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-code);
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+    }
+
+    .key-status.configured {
+      color: var(--status-ok);
+    }
+
+    .key-status .state-dot {
+      background: var(--text-muted);
+    }
+
+    .key-status.configured .state-dot {
+      background: var(--status-ok);
+    }
+
+    .field-note {
+      margin: 0;
+      font-size: var(--text-sm);
+      color: var(--text-muted);
     }
 
     .divider {
@@ -746,7 +793,7 @@
           <circle cx="73" cy="81" r="2.8" fill="#FFFFFF" />
         </svg>
         <h1 class="brand-title">Deepseek Co-Op</h1>
-        <span class="brand-version">0.1.2</span>
+        <span class="brand-version">0.1.3</span>
       </div>
 
       <div class="route-summary" aria-label="Active orchestrator route">
@@ -812,6 +859,32 @@
           <span class="field-label">Isolated DSH home directory</span>
           <input id="dshHome" class="is-code" type="text" placeholder="~/.dsh-headless" autocomplete="off" />
         </label>
+
+        <div class="divider"></div>
+
+        <div class="field">
+          <div class="field-head">
+            <label class="field-label" for="apiKeyInput">DeepSeek API key</label>
+            <div class="key-meta">
+              <span id="apiKeyStatus" class="key-status">
+                <span class="state-dot"></span>
+                <span>Not configured</span>
+              </span>
+              <button id="clearApiKeyBtn" class="btn-text danger" type="button" hidden>Clear</button>
+            </div>
+          </div>
+          <input
+            id="apiKeyInput"
+            class="is-code"
+            type="password"
+            placeholder="Paste sk-... to configure automatically"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <p class="field-note">
+            Automatically writes DEEPSEEK_API_KEY into the isolated DSH home .env file and clears this box after saving.
+          </p>
+        </div>
       </div>
 
       <div class="actions-bar">
@@ -923,6 +996,9 @@
       timeoutSeconds: document.getElementById("timeoutSeconds"),
       dshHome: document.getElementById("dshHome"),
       dshBin: document.getElementById("dshBin"),
+      apiKeyInput: document.getElementById("apiKeyInput"),
+      apiKeyStatus: document.getElementById("apiKeyStatus"),
+      clearApiKeyBtn: document.getElementById("clearApiKeyBtn"),
       saveStatus: document.getElementById("saveStatus"),
       saveBtn: document.getElementById("saveBtn"),
       refreshBtn: document.getElementById("refreshBtn"),
@@ -1137,6 +1213,105 @@
       }
     }
 
+    let apiKeyTimer = null;
+    let apiKeySaving = false;
+
+    function renderApiKeyStatus(info) {
+      const configured = Boolean(info && info.configured);
+      el.apiKeyStatus.className = "key-status" + (configured ? " configured" : "");
+      const label = configured
+        ? info.source === "env"
+          ? `${info.masked || "Configured"} (env)`
+          : info.masked || "Configured"
+        : "Not configured";
+      el.apiKeyStatus.innerHTML = `<span class="state-dot"></span><span>${label}</span>`;
+      el.clearApiKeyBtn.hidden = !(configured && info.source === "dotenv");
+      el.apiKeyInput.placeholder = configured
+        ? "Enter a new key to replace existing .env key"
+        : "Paste sk-... to configure automatically";
+    }
+
+    async function autoConfigureApiKey(forceImmediate) {
+      if (apiKeyTimer) {
+        clearTimeout(apiKeyTimer);
+        apiKeyTimer = null;
+      }
+      const key = el.apiKeyInput.value.trim();
+      if (!key) return;
+      if (!forceImmediate && key.length < 8) return;
+      if (apiKeySaving) return;
+
+      apiKeySaving = true;
+      setStatus("Configuring API key...");
+      const dshHome = el.dshHome.value.trim();
+
+      if (!isEmbedded) {
+        const prefix = key.startsWith("sk-") ? "sk-" : "";
+        const masked = key.length <= 8 ? "****" : `${prefix}****${key.slice(-4)}`;
+        el.apiKeyInput.value = "";
+        renderApiKeyStatus({ configured: true, masked, source: "dotenv" });
+        setStatus("API key configured automatically", "ok");
+        apiKeySaving = false;
+        return;
+      }
+
+      try {
+        const res = await sendRequest("tools/call", {
+          name: "app_save_api_key",
+          arguments: { apiKey: key, dshHome },
+        });
+        el.apiKeyInput.value = "";
+        if (res && res.structuredContent) renderState(res.structuredContent);
+        setStatus("API key configured in .env", "ok");
+      } catch (err) {
+        setStatus("API key setup failed: " + err.message, "err");
+      } finally {
+        apiKeySaving = false;
+      }
+    }
+
+    async function clearApiKey() {
+      const dshHome = el.dshHome.value.trim();
+      if (!isEmbedded) {
+        renderApiKeyStatus({ configured: false, masked: "", source: "none" });
+        setStatus("API key cleared", "ok");
+        return;
+      }
+      try {
+        const res = await sendRequest("tools/call", {
+          name: "app_save_api_key",
+          arguments: { clear: true, dshHome },
+        });
+        if (res && res.structuredContent) renderState(res.structuredContent);
+        setStatus("API key removed from .env", "ok");
+      } catch (err) {
+        setStatus("Clear failed: " + err.message, "err");
+      }
+    }
+
+    el.apiKeyInput.addEventListener("input", () => {
+      if (apiKeyTimer) clearTimeout(apiKeyTimer);
+      const val = el.apiKeyInput.value.trim();
+      if (!val) return;
+      setStatus("Auto-configuring API key...");
+      apiKeyTimer = setTimeout(() => autoConfigureApiKey(false), 600);
+    });
+
+    el.apiKeyInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        autoConfigureApiKey(true);
+      }
+    });
+
+    el.apiKeyInput.addEventListener("blur", () => {
+      if (el.apiKeyInput.value.trim().length >= 8) {
+        autoConfigureApiKey(true);
+      }
+    });
+
+    el.clearApiKeyBtn.addEventListener("click", clearApiKey);
+
     function renderState(state) {
       if (!state) return;
       if (state.settings) {
@@ -1157,6 +1332,9 @@
         el.dshBin.value = normalized.dshBin;
         el.activeModelSummary.textContent = normalized.model;
       }
+      if (state.apiKeyStatus) {
+        renderApiKeyStatus(state.apiKeyStatus);
+      }
       latestTasks = Array.isArray(state.tasks) ? state.tasks : [];
       renderTasks(latestTasks);
       updatePolling(latestTasks);
@@ -1174,9 +1352,19 @@
 
     async function saveSettings() {
       const payload = readFormValues();
+      const pendingKey = el.apiKeyInput.value.trim();
+      if (pendingKey) {
+        payload.apiKey = pendingKey;
+      }
       if (!isEmbedded) {
-        savedSnapshot = payload;
+        savedSnapshot = readFormValues();
         el.activeModelSummary.textContent = payload.model || "deepseek-flash";
+        if (pendingKey) {
+          const prefix = pendingKey.startsWith("sk-") ? "sk-" : "";
+          const masked = pendingKey.length <= 8 ? "****" : `${prefix}****${pendingKey.slice(-4)}`;
+          el.apiKeyInput.value = "";
+          renderApiKeyStatus({ configured: true, masked, source: "dotenv" });
+        }
         setStatus("Preview saved locally", "ok");
         return;
       }
@@ -1187,8 +1375,9 @@
           name: "app_save_settings",
           arguments: payload,
         });
+        if (pendingKey) el.apiKeyInput.value = "";
         if (res && res.structuredContent) renderState(res.structuredContent);
-        setStatus("Configuration saved", "ok");
+        setStatus(pendingKey ? "Configuration & API key saved" : "Configuration saved", "ok");
       } catch (err) {
         setStatus("Save failed: " + err.message, "err");
       } finally {
@@ -1239,6 +1428,11 @@
             dshHome: "E:\\Antigravity Workspace\\Co-op with Deepseek",
             dshBin: "D:\\DSH Desktop\\resources\\runtime\\cli\\bin\\dsh.cmd",
           },
+          apiKeyStatus: {
+            configured: false,
+            masked: "",
+            source: "none",
+          },
           tasks: params.get("demo") === "1"
             ? [
                 {
@@ -1284,7 +1478,7 @@
 
       try {
         const initRes = await sendRequest("ui/initialize", {
-          appInfo: { name: "Deepseek Co-Op", version: "0.1.2" },
+          appInfo: { name: "Deepseek Co-Op", version: "0.1.3" },
           appCapabilities: { availableDisplayModes: ["inline"] },
           protocolVersion: "2026-01-26",
         });

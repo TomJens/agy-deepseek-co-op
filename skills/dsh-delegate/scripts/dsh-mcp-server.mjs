@@ -93,13 +93,63 @@ function writeModelPatch(provider, model) {
   return patchFile;
 }
 
-function hasDotEnvApiKey(dshHome) {
+function readDotEnvApiKey(dshHome) {
   try {
     const content = fs.readFileSync(path.join(dshHome, ".env"), "utf8");
-    return /^\s*DEEPSEEK_API_KEY\s*=\s*\S+/m.test(content);
+    const match = content.match(/^\s*DEEPSEEK_API_KEY\s*=\s*(.+?)\s*$/m);
+    if (!match) return "";
+    return match[1].replace(/^["']|["']$/g, "").trim();
   } catch {
-    return false;
+    return "";
   }
+}
+
+function hasDotEnvApiKey(dshHome) {
+  return Boolean(readDotEnvApiKey(dshHome));
+}
+
+function maskApiKey(key) {
+  if (!key) return "";
+  if (key.length <= 8) return "****";
+  const prefix = key.startsWith("sk-") ? "sk-" : "";
+  return `${prefix}****${key.slice(-4)}`;
+}
+
+function getApiKeyStatus(dshHome) {
+  const envFile = path.join(dshHome, ".env");
+  const dotEnvKey = readDotEnvApiKey(dshHome);
+  if (dotEnvKey) {
+    return { configured: true, masked: maskApiKey(dotEnvKey), source: "dotenv", envFile };
+  }
+  const procKey = (process.env.DEEPSEEK_API_KEY || "").trim();
+  if (procKey) {
+    return { configured: true, masked: maskApiKey(procKey), source: "env", envFile };
+  }
+  return { configured: false, masked: "", source: "none", envFile };
+}
+
+function writeDotEnvApiKey(dshHome, rawKey) {
+  const cleanKey = typeof rawKey === "string" ? rawKey.replace(/[\r\n]/g, "").trim() : "";
+  fs.mkdirSync(dshHome, { recursive: true });
+  const envFile = path.join(dshHome, ".env");
+  let lines = [];
+  try {
+    lines = fs
+      .readFileSync(envFile, "utf8")
+      .split(/\r?\n/)
+      .filter((line) => !/^\s*DEEPSEEK_API_KEY\s*=/.test(line));
+  } catch {
+    lines = [];
+  }
+  while (lines.length && !lines[lines.length - 1].trim()) {
+    lines.pop();
+  }
+  if (cleanKey) {
+    lines.push(`DEEPSEEK_API_KEY=${cleanKey}`);
+  }
+  const output = lines.length ? lines.join("\n") + "\n" : "";
+  fs.writeFileSync(envFile, output, { encoding: "utf8", mode: 0o600 });
+  return getApiKeyStatus(dshHome);
 }
 
 function spawnDsh(dshBin, args, cwd, env) {
@@ -144,11 +194,13 @@ function serializeTask(entry) {
 }
 
 function getAppState() {
+  const settings = loadSettings();
   const taskList = Array.from(tasks.values())
     .reverse()
     .map(serializeTask);
   return {
-    settings: loadSettings(),
+    settings,
+    apiKeyStatus: getApiKeyStatus(settings.dshHome),
     tasks: taskList,
   };
 }
@@ -385,6 +437,20 @@ const TOOLS = [
         timeoutSeconds: { type: "number" },
         dshHome: { type: "string" },
         dshBin: { type: "string" },
+        apiKey: { type: "string" },
+      },
+    },
+    _meta: { ui: { visibility: ["app"] } },
+  },
+  {
+    name: "app_save_api_key",
+    description: "App-only: write or clear DEEPSEEK_API_KEY inside the isolated DSH_HOME .env file.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        apiKey: { type: "string" },
+        dshHome: { type: "string" },
+        clear: { type: "boolean" },
       },
     },
     _meta: { ui: { visibility: ["app"] } },
@@ -436,7 +502,7 @@ rl.on("line", async (line) => {
       sendResult(id, {
         protocolVersion: params?.protocolVersion || "2024-11-05",
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: "dsh-mcp-server", version: "0.1.2" },
+        serverInfo: { name: "dsh-mcp-server", version: "0.1.3" },
       });
     } else if (method === "ping") {
       sendResult(id, {});
@@ -537,9 +603,45 @@ rl.on("line", async (line) => {
         });
       } else if (name === "app_save_settings") {
         const updated = saveSettings(args);
+        if (typeof args.apiKey === "string" && args.apiKey.trim()) {
+          writeDotEnvApiKey(updated.dshHome, args.apiKey);
+        }
         const state = getAppState();
         sendResult(id, {
           content: [{ type: "text", text: `Saved settings. Executor model: ${updated.model}` }],
+          structuredContent: state,
+        });
+      } else if (name === "app_save_api_key") {
+        const current = loadSettings();
+        const targetHome =
+          typeof args.dshHome === "string" && args.dshHome.trim() ? args.dshHome.trim() : current.dshHome;
+        if (targetHome !== current.dshHome) {
+          saveSettings({ dshHome: targetHome });
+        }
+        if (args.clear) {
+          writeDotEnvApiKey(targetHome, "");
+        } else {
+          const key = typeof args.apiKey === "string" ? args.apiKey.trim() : "";
+          if (!key) {
+            sendResult(id, {
+              isError: true,
+              content: [{ type: "text", text: "API key cannot be empty." }],
+              structuredContent: getAppState(),
+            });
+            return;
+          }
+          writeDotEnvApiKey(targetHome, key);
+        }
+        const state = getAppState();
+        sendResult(id, {
+          content: [
+            {
+              type: "text",
+              text: args.clear
+                ? "Cleared DEEPSEEK_API_KEY from isolated .env."
+                : "Configured DEEPSEEK_API_KEY in isolated .env.",
+            },
+          ],
           structuredContent: state,
         });
       } else if (name === "app_cancel_task") {

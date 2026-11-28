@@ -2,7 +2,7 @@
   <img src="./assets/logo.svg" alt="Deepseek Co-Op Logo" width="96" height="96" />
 </p>
 
-# Deepseek Co-Op (Antigravity Plugin v0.1.2)
+# Deepseek Co-Op (Antigravity Plugin v0.1.3)
 
 [中文](#中文) | [English](#english)
 
@@ -48,8 +48,9 @@
    node install.mjs --dsh-bin "D:\DSH Desktop\resources\runtime\cli\bin\dsh.cmd" --dsh-home "E:\dsh-headless" --model "deepseek-flash"
    ```
 
-3. 在隔离的 `DSH_HOME` 目录中配置 DeepSeek API Key（推荐，无需写入全局环境变量）：
-   - 在 `~/.dsh-headless/.env`（或你自定义的 `<DSH_HOME>/.env`）写入：
+3. 配置 DeepSeek API Key（两种方式任选其一）：
+   - **面板自动配置（推荐）**：打开 Antigravity 左侧边栏或右侧辅助面板的 **Deepseek Co-Op** 面板，在 **DeepSeek API key** 输入框粘贴你的 `sk-...` 密钥，插件会自动写入隔离目录 `<DSH_HOME>/.env` 并立即生效（输入后自动清空明文框，仅展示脱敏尾号）。
+   - **手动配置**：在 `~/.dsh-headless/.env`（或你自定义的 `<DSH_HOME>/.env`）写入：
      ```env
      DEEPSEEK_API_KEY=sk-your-key-here
      ```
@@ -98,10 +99,12 @@ An Orchestrator-style Antigravity plugin pairing **Gemini (Planner & Reviewer)**
    node install.mjs --dsh-bin "D:\DSH Desktop\resources\runtime\cli\bin\dsh.cmd" --dsh-home "E:\dsh-headless" --model "deepseek-flash"
    ```
 
-3. Create `~/.dsh-headless/.env` (or `<your-DSH_HOME>/.env`) with:
-   ```env
-   DEEPSEEK_API_KEY=sk-your-key-here
-   ```
+3. Configure your DeepSeek API key (either way):
+   - **In-UI auto-setup (recommended)**: Open **Deepseek Co-Op** from the sidebar or side pane `+` menu and paste your `sk-...` key into the **DeepSeek API key** field. It automatically writes `DEEPSEEK_API_KEY` into `<DSH_HOME>/.env`, clears the input field, and shows a masked status indicator.
+   - **Manual setup**: Create `~/.dsh-headless/.env` (or `<your-DSH_HOME>/.env`) with:
+     ```env
+     DEEPSEEK_API_KEY=sk-your-key-here
+     ```
 
 4. Open **Deepseek Co-Op** from the sidebar or side pane `+` menu to select your Executor model and start coding.
 
