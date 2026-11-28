@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="geminiGrad" x1="20" y1="24" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#3B82F6" />
+    </linearGradient>
+    <linearGradient id="deepseekGrad" x1="64" y1="68" x2="112" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4D6BFE" />
+      <stop offset="100%" stop-color="#6366F1" />
+    </linearGradient>
+    <linearGradient id="arcTop" x1="54" y1="22" x2="104" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#4D6BFE" />
+    </linearGradient>
+    <linearGradient id="arcBottom" x1="74" y1="106" x2="24" y2="72" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#3B82F6" />
+    </linearGradient>
+  </defs>
+
+  <!-- Top-right Co-Op orbital arc (Planner -> Executor) -->
+  <path
+    d="M 56 23 A 42 42 0 0 1 103 55"
+    stroke="url(#arcTop)"
+    stroke-width="5"
+    stroke-linecap="round"
+  />
+  <path
+    d="M 96 52 L 104 58 L 106 48"
+    stroke="#4D6BFE"
+    stroke-width="5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Bottom-left Co-Op orbital arc (Executor -> Reviewer) -->
+  <path
+    d="M 72 105 A 42 42 0 0 1 25 73"
+    stroke="url(#arcBottom)"
+    stroke-width="5"
+    stroke-linecap="round"
+  />
+  <path
+    d="M 32 76 L 24 70 L 22 80"
+    stroke="#3B82F6"
+    stroke-width="5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Gemini 4-point star (Planner) -->
+  <path
+    d="M38 24 C39.5 34, 46 40.5, 56 42 C46 43.5, 39.5 50, 38 60 C36.5 50, 30 43.5, 20 42 C30 40.5, 36.5 34, 38 24 Z"
+    fill="url(#geminiGrad)"
+  />
+
+  <!-- DeepSeek stylized whale (Executor) -->
+  <path
+    d="M62 84 C62 71, 74 66, 86 70 C92 72, 96 76, 99 79 C102 74, 107 71, 112 72 C110 76, 108 80, 105 83 C108 86, 110 90, 111 94 C106 93, 101 90, 98 86 C93 94, 83 98, 73 96 C66 94, 62 90, 62 84 Z"
+    fill="url(#deepseekGrad)"
+  />
+  <!-- Whale eye / code spark -->
+  <circle cx="73" cy="81" r="2.6" fill="#FFFFFF" />
+</svg>
