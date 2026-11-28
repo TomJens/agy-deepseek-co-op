@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "dsh": {
+      "command": "node",
+      "args": [
+        "./skills/dsh-delegate/scripts/dsh-mcp-server.mjs"
+      ],
+      "env": {
+        "DSH_BIN": "dsh"
+      }
+    }
+  }
+}

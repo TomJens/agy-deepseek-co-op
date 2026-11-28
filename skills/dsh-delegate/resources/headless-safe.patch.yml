@@ -1,0 +1,24 @@
+# Safe unattended headless overlay for DeepSeek Harness (dsh)
+# - Leaves sandbox-policy at its default 'workspace-write' (scoped to process.cwd()).
+# - Overrides approval.policy to 'never' so headless tool/shell calls do not block waiting for interactive confirmation.
+# - Registers 'workspace-write-auto' in permission presets and sets defaultPreset so PermissionPresetService activates cleanly.
+- id: approval
+  config:
+    policy: never
+
+- id: permission
+  config:
+    defaultPreset: workspace-write-auto
+    presets:
+      read-only:
+        sandbox: read-only
+        approval: ask
+      workspace-write:
+        sandbox: workspace-write
+        approval: ask
+      workspace-write-auto:
+        sandbox: workspace-write
+        approval: never
+      danger-full-access:
+        sandbox: danger-full-access
+        approval: never

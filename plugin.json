@@ -1,0 +1,11 @@
+{
+  "name": "deepseek-co-op",
+  "displayName": "Deepseek Co-Op",
+  "description": "Plan architecture and step-by-step specs in Antigravity (Gemini), then delegate code implementation to DeepSeek Harness (dsh headless / deepseek-flash) via MCP or CLI and verify the results.",
+  "version": "1.0.0",
+  "suggestedPrompts": [
+    "Use dsh-delegate to plan this feature step by step, delegate implementation to DSH, and review the diff.",
+    "Explore the codebase with Gemini, write step docs under docs/dsh-plan/, and let DeepSeek implement each step.",
+    "Run run_dsh_task to implement docs/dsh-plan/step-01.md and verify the tests."
+  ]
+}
