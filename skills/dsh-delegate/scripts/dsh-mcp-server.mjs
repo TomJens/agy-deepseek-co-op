@@ -30,6 +30,11 @@ function parseDataDir(argv) {
 const DATA_DIR = parseDataDir(process.argv.slice(2));
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
 
+function normalizeLanguage(val) {
+  if (val === "zh" || val === "en") return val;
+  return "";
+}
+
 function defaultSettings() {
   return {
     model: process.env.DSH_MODEL?.trim() || "deepseek-flash",
@@ -37,6 +42,7 @@ function defaultSettings() {
     dshBin: process.env.DSH_BIN?.trim() || "dsh",
     dshHome: process.env.DSH_HOME?.trim() || path.join(os.homedir(), ".dsh-headless"),
     timeoutSeconds: Number(process.env.DSH_TIMEOUT_SECONDS) || 300,
+    language: normalizeLanguage(process.env.DSH_UI_LANG?.trim()),
   };
 }
 
@@ -55,6 +61,7 @@ function loadSettings() {
         Number.isFinite(Number(parsed.timeoutSeconds)) && Number(parsed.timeoutSeconds) >= 30
           ? Math.min(1800, Math.round(Number(parsed.timeoutSeconds)))
           : defaults.timeoutSeconds,
+      language: normalizeLanguage(parsed.language) || defaults.language,
     };
   } catch {
     return defaults;
@@ -72,6 +79,7 @@ function saveSettings(patch) {
       Number.isFinite(Number(patch.timeoutSeconds)) && Number(patch.timeoutSeconds) >= 30
         ? Math.min(1800, Math.round(Number(patch.timeoutSeconds)))
         : current.timeoutSeconds,
+    language: normalizeLanguage(patch.language) || current.language,
   };
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(SETTINGS_FILE, JSON.stringify(next, null, 2) + "\n", "utf8");
@@ -438,6 +446,7 @@ const TOOLS = [
         dshHome: { type: "string" },
         dshBin: { type: "string" },
         apiKey: { type: "string" },
+        language: { type: "string" },
       },
     },
     _meta: { ui: { visibility: ["app"] } },
@@ -502,7 +511,7 @@ rl.on("line", async (line) => {
       sendResult(id, {
         protocolVersion: params?.protocolVersion || "2024-11-05",
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: "dsh-mcp-server", version: "0.1.3" },
+        serverInfo: { name: "dsh-mcp-server", version: "0.1.4" },
       });
     } else if (method === "ping") {
       sendResult(id, {});

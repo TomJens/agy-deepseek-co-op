@@ -2,7 +2,7 @@
   <img src="./assets/logo.svg" alt="Deepseek Co-Op Logo" width="96" height="96" />
 </p>
 
-# Deepseek Co-Op (Antigravity Plugin v0.1.3)
+# Deepseek Co-Op (Antigravity Plugin v0.1.4)
 
 [中文](#中文) | [English](#english)
 

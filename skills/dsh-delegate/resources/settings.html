@@ -164,6 +164,61 @@
       white-space: nowrap;
     }
 
+    .masthead-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .lang-toggle {
+      display: inline-grid;
+      grid-template-columns: repeat(2, auto);
+      padding: 2px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .lang-toggle input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .lang-toggle label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 9px;
+      border-radius: var(--radius-sm);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .lang-toggle label:hover {
+      color: var(--text-primary);
+    }
+
+    .lang-toggle input:checked + label {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .lang-toggle input:focus-visible + label {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
     .route-summary {
       display: flex;
       align-items: center;
@@ -793,15 +848,24 @@
           <circle cx="73" cy="81" r="2.8" fill="#FFFFFF" />
         </svg>
         <h1 class="brand-title">Deepseek Co-Op</h1>
-        <span class="brand-version">0.1.3</span>
+        <span class="brand-version">0.1.4</span>
       </div>
 
-      <div class="route-summary" aria-label="Active orchestrator route">
-        <span><strong>Gemini</strong> Planner</span>
-        <svg class="route-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M3 8h10M9.5 4.5L13 8l-3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-        <span id="activeModelSummary" class="route-model">deepseek-flash</span>
+      <div class="masthead-right">
+        <div class="route-summary" aria-label="Active orchestrator route">
+          <span><strong>Gemini</strong> <span data-i18n="plannerRole">Planner</span></span>
+          <svg class="route-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 8h10M9.5 4.5L13 8l-3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span id="activeModelSummary" class="route-model">deepseek-flash</span>
+        </div>
+
+        <div class="lang-toggle" role="radiogroup" aria-label="Language">
+          <input type="radio" name="uiLang" id="langZh" value="zh" />
+          <label for="langZh">中文</label>
+          <input type="radio" name="uiLang" id="langEn" value="en" checked />
+          <label for="langEn">EN</label>
+        </div>
       </div>
     </div>
   </header>
@@ -809,16 +873,16 @@
   <main class="workspace">
     <section class="pane" aria-labelledby="configHeading">
       <div class="section-head">
-        <h2 id="configHeading" class="section-title">Executor configuration</h2>
-        <span class="section-meta">Runtime patch</span>
+        <h2 id="configHeading" class="section-title" data-i18n="configHeading">Executor configuration</h2>
+        <span class="section-meta" data-i18n="runtimePatch">Runtime patch</span>
       </div>
-      <p class="section-desc">
+      <p class="section-desc" data-i18n="configDesc">
         Choose the DeepSeek model and isolated runtime paths used whenever Antigravity delegates coding steps to DSH.
       </p>
 
       <div class="field-group">
         <div class="field">
-          <span class="field-label">Model preset</span>
+          <span class="field-label" data-i18n="modelPreset">Model preset</span>
           <div class="segmented" role="radiogroup" aria-label="Executor model preset">
             <input type="radio" name="modelPreset" id="presetFlash" value="deepseek-flash" checked />
             <label for="presetFlash">V4.1 Flash</label>
@@ -827,17 +891,17 @@
             <input type="radio" name="modelPreset" id="presetReasoner" value="deepseek-reasoner" />
             <label for="presetReasoner">Reasoner</label>
             <input type="radio" name="modelPreset" id="presetCustom" value="__custom__" />
-            <label for="presetCustom">Custom</label>
+            <label for="presetCustom" data-i18n="presetCustom">Custom</label>
           </div>
         </div>
 
         <div class="field-grid">
           <label class="field">
-            <span class="field-label">Model ID</span>
+            <span class="field-label" data-i18n="modelIdLabel">Model ID</span>
             <input id="modelId" class="is-code" type="text" placeholder="deepseek-flash" autocomplete="off" />
           </label>
           <label class="field">
-            <span class="field-label">Provider route</span>
+            <span class="field-label" data-i18n="providerLabel">Provider route</span>
             <input id="provider" class="is-code" type="text" placeholder="deepseek-official" autocomplete="off" />
           </label>
         </div>
@@ -846,17 +910,17 @@
 
         <div class="field-grid">
           <label class="field">
-            <span class="field-label">Timeout (seconds)</span>
+            <span class="field-label" data-i18n="timeoutLabel">Timeout (seconds)</span>
             <input id="timeoutSeconds" type="number" min="30" max="1800" step="30" />
           </label>
           <label class="field">
-            <span class="field-label">DSH executable path</span>
+            <span class="field-label" data-i18n="dshBinLabel">DSH executable path</span>
             <input id="dshBin" class="is-code" type="text" placeholder="dsh" autocomplete="off" />
           </label>
         </div>
 
         <label class="field">
-          <span class="field-label">Isolated DSH home directory</span>
+          <span class="field-label" data-i18n="dshHomeLabel">Isolated DSH home directory</span>
           <input id="dshHome" class="is-code" type="text" placeholder="~/.dsh-headless" autocomplete="off" />
         </label>
 
@@ -864,13 +928,13 @@
 
         <div class="field">
           <div class="field-head">
-            <label class="field-label" for="apiKeyInput">DeepSeek API key</label>
+            <label class="field-label" for="apiKeyInput" data-i18n="apiKeyLabel">DeepSeek API key</label>
             <div class="key-meta">
               <span id="apiKeyStatus" class="key-status">
                 <span class="state-dot"></span>
                 <span>Not configured</span>
               </span>
-              <button id="clearApiKeyBtn" class="btn-text danger" type="button" hidden>Clear</button>
+              <button id="clearApiKeyBtn" class="btn-text danger" type="button" data-i18n="clearBtn" hidden>Clear</button>
             </div>
           </div>
           <input
@@ -881,7 +945,7 @@
             autocomplete="off"
             spellcheck="false"
           />
-          <p class="field-note">
+          <p class="field-note" data-i18n="apiKeyNote">
             Automatically writes DEEPSEEK_API_KEY into the isolated DSH home .env file and clears this box after saving.
           </p>
         </div>
@@ -889,36 +953,36 @@
 
       <div class="actions-bar">
         <span id="saveStatus" class="status-line">Ready</span>
-        <button id="saveBtn" class="btn-primary" type="button">Save configuration</button>
+        <button id="saveBtn" class="btn-primary" type="button" data-i18n="saveBtn">Save configuration</button>
       </div>
 
-      <p class="footnote">
+      <p class="footnote" data-i18n="footnote">
         Saved to the local MCP server and applied via a runtime --patch overlay on every headless invocation. Press Ctrl+S to save.
       </p>
     </section>
 
     <section class="pane pane-tasks" aria-labelledby="tasksHeading">
       <div class="section-head">
-        <h2 id="tasksHeading" class="section-title">Task monitor</h2>
+        <h2 id="tasksHeading" class="section-title" data-i18n="tasksHeading">Task monitor</h2>
         <span id="taskCount" class="section-meta">0 tasks</span>
       </div>
 
       <div class="tasks-toolbar">
         <div class="segmented segmented-compact" role="radiogroup" aria-label="Filter tasks by state">
           <input type="radio" name="taskFilter" id="filterAll" value="all" checked />
-          <label for="filterAll">All</label>
+          <label for="filterAll" data-i18n="filterAll">All</label>
           <input type="radio" name="taskFilter" id="filterRunning" value="running" />
-          <label for="filterRunning">Running</label>
+          <label for="filterRunning" data-i18n="filterRunning">Running</label>
           <input type="radio" name="taskFilter" id="filterDone" value="done" />
-          <label for="filterDone">Finished</label>
+          <label for="filterDone" data-i18n="filterDone">Finished</label>
         </div>
-        <button id="refreshBtn" class="btn-text" type="button">Refresh</button>
+        <button id="refreshBtn" class="btn-text" type="button" data-i18n="refreshBtn">Refresh</button>
       </div>
 
       <div id="taskList" class="task-feed">
         <div class="empty-state">
-          <p class="empty-title">No delegated tasks yet</p>
-          <p class="empty-copy">
+          <p class="empty-title" data-i18n="emptyTitle">No delegated tasks yet</p>
+          <p class="empty-copy" data-i18n="emptyCopy">
             Tasks dispatched from Antigravity via run_dsh_task or dispatch_dsh_task appear here with live status and output logs.
           </p>
         </div>
@@ -931,9 +995,160 @@
     let nextId = 1;
     let savedSnapshot = null;
     let latestTasks = [];
+    let latestApiKeyStatus = { configured: false, masked: "", source: "none" };
     let activeFilter = "all";
     let pollTimer = null;
     const isEmbedded = window.parent !== window;
+
+    const I18N = {
+      en: {
+        plannerRole: "Planner",
+        configHeading: "Executor configuration",
+        runtimePatch: "Runtime patch",
+        configDesc: "Choose the DeepSeek model and isolated runtime paths used whenever Antigravity delegates coding steps to DSH.",
+        modelPreset: "Model preset",
+        presetCustom: "Custom",
+        modelIdLabel: "Model ID",
+        providerLabel: "Provider route",
+        timeoutLabel: "Timeout (seconds)",
+        dshBinLabel: "DSH executable path",
+        dshHomeLabel: "Isolated DSH home directory",
+        apiKeyLabel: "DeepSeek API key",
+        clearBtn: "Clear",
+        apiKeyNote: "Automatically writes DEEPSEEK_API_KEY into the isolated DSH home .env file and clears this box after saving.",
+        apiKeyPlaceholderNew: "Paste sk-... to configure automatically",
+        apiKeyPlaceholderReplace: "Enter a new key to replace existing .env key",
+        apiKeyNotConfigured: "Not configured",
+        apiKeyConfigured: "Configured",
+        apiKeyEnvSuffix: " (env)",
+        saveBtn: "Save configuration",
+        footnote: "Saved to the local MCP server and applied via a runtime --patch overlay on every headless invocation. Press Ctrl+S to save.",
+        tasksHeading: "Task monitor",
+        filterAll: "All",
+        filterRunning: "Running",
+        filterDone: "Finished",
+        refreshBtn: "Refresh",
+        emptyTitle: "No delegated tasks yet",
+        emptyCopy: "Tasks dispatched from Antigravity via run_dsh_task or dispatch_dsh_task appear here with live status and output logs.",
+        emptyMatchTitle: "No matching tasks",
+        emptyMatchCopy: "Switch the filter above to inspect tasks in other states.",
+        statusReady: "Ready",
+        statusDirty: "Unsaved changes",
+        statusSaving: "Saving...",
+        statusSaved: "Configuration saved",
+        statusSavedWithKey: "Configuration and API key saved",
+        statusPreview: "Standalone preview",
+        statusPreviewSaved: "Preview saved locally",
+        statusKeyAuto: "Auto-configuring API key...",
+        statusKeyConfiguring: "Configuring API key...",
+        statusKeyConfigured: "API key configured in .env",
+        statusKeyConfiguredPreview: "API key configured automatically",
+        statusKeyCleared: "API key removed from .env",
+        statusKeyClearedPreview: "API key cleared",
+        errLoad: "Load failed: ",
+        errSave: "Save failed: ",
+        errCancel: "Cancel failed: ",
+        errKeySetup: "API key setup failed: ",
+        errClear: "Clear failed: ",
+        errInit: "Init error: ",
+        cancelBtn: "Cancel",
+        viewOutputLog: "View output log",
+        viewErrorOutput: "View error output",
+        noPromptPreview: "(No prompt preview)",
+        stateRunning: "Running",
+        stateCompleted: "Completed",
+        stateFailed: "Failed",
+        stateCancelled: "Cancelled",
+        stateTimedOut: "Timed out",
+        stateUnknown: "Unknown",
+        exitPrefix: (code) => `exit ${code}, `,
+        taskCount: (total, running) =>
+          running ? `${running} running, ${total} total` : `${total} task${total === 1 ? "" : "s"}`,
+      },
+      zh: {
+        plannerRole: "规划器",
+        configHeading: "执行器配置",
+        runtimePatch: "运行期补丁",
+        configDesc: "配置 Antigravity 将编码步骤委派给 DSH 时使用的 DeepSeek 模型与隔离运行路径。",
+        modelPreset: "模型预设",
+        presetCustom: "自定义",
+        modelIdLabel: "模型 ID",
+        providerLabel: "服务商路由",
+        timeoutLabel: "超时时间（秒）",
+        dshBinLabel: "DSH 可执行文件路径",
+        dshHomeLabel: "隔离的 DSH 主目录",
+        apiKeyLabel: "DeepSeek API 密钥",
+        clearBtn: "清除",
+        apiKeyNote: "输入后自动将 DEEPSEEK_API_KEY 写入隔离主目录的 .env 文件，并在保存后清空此输入框。",
+        apiKeyPlaceholderNew: "粘贴 sk-... 自动完成配置",
+        apiKeyPlaceholderReplace: "输入新密钥以替换当前 .env 中的密钥",
+        apiKeyNotConfigured: "未配置",
+        apiKeyConfigured: "已配置",
+        apiKeyEnvSuffix: " (环境变量)",
+        saveBtn: "保存配置",
+        footnote: "配置保存在本地 MCP 服务中，每次无头调用均通过运行期 --patch 叠加层生效。按 Ctrl+S 快捷保存。",
+        tasksHeading: "任务监控",
+        filterAll: "全部",
+        filterRunning: "运行中",
+        filterDone: "已结束",
+        refreshBtn: "刷新",
+        emptyTitle: "暂无委派任务",
+        emptyCopy: "通过 run_dsh_task 或 dispatch_dsh_task 委派的任务会在此实时显示状态与输出日志。",
+        emptyMatchTitle: "暂无匹配任务",
+        emptyMatchCopy: "切换上方筛选条件以查看其他状态的任务。",
+        statusReady: "就绪",
+        statusDirty: "有未保存的更改",
+        statusSaving: "正在保存...",
+        statusSaved: "配置已保存",
+        statusSavedWithKey: "配置与 API 密钥已保存",
+        statusPreview: "独立预览模式",
+        statusPreviewSaved: "预览配置已本地保存",
+        statusKeyAuto: "正在自动配置 API 密钥...",
+        statusKeyConfiguring: "正在写入 API 密钥...",
+        statusKeyConfigured: "API 密钥已自动写入 .env",
+        statusKeyConfiguredPreview: "API 密钥已自动配置",
+        statusKeyCleared: "API 密钥已从 .env 清除",
+        statusKeyClearedPreview: "API 密钥已清除",
+        errLoad: "加载失败：",
+        errSave: "保存失败：",
+        errCancel: "取消失败：",
+        errKeySetup: "API 密钥配置失败：",
+        errClear: "清除失败：",
+        errInit: "初始化失败：",
+        cancelBtn: "取消",
+        viewOutputLog: "查看输出日志",
+        viewErrorOutput: "查看错误输出",
+        noPromptPreview: "（无任务摘要）",
+        stateRunning: "运行中",
+        stateCompleted: "已完成",
+        stateFailed: "失败",
+        stateCancelled: "已取消",
+        stateTimedOut: "已超时",
+        stateUnknown: "未知",
+        exitPrefix: (code) => `退出码 ${code}，`,
+        taskCount: (total, running) => (running ? `${running} 运行中，共 ${total} 个` : `${total} 个任务`),
+      },
+    };
+
+    function detectInitialLang() {
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get("lang");
+      if (q === "zh" || q === "en") return q;
+      try {
+        const stored = localStorage.getItem("deepseek_coop_lang");
+        if (stored === "zh" || stored === "en") return stored;
+      } catch {}
+      return (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+    }
+
+    let currentLang = detectInitialLang();
+    let lastStatusKey = "statusReady";
+    let lastStatusKind = "";
+    let lastStatusCustomText = "";
+
+    function t(key) {
+      return (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+    }
 
     function applyTheme(ctx) {
       if (!ctx) return;
@@ -1007,7 +1222,45 @@
       activeModelSummary: document.getElementById("activeModelSummary"),
       presetRadios: Array.from(document.querySelectorAll('input[name="modelPreset"]')),
       filterRadios: Array.from(document.querySelectorAll('input[name="taskFilter"]')),
+      langRadios: Array.from(document.querySelectorAll('input[name="uiLang"]')),
     };
+
+    function applyLanguage(lang, persistToServer) {
+      if (lang !== "zh" && lang !== "en") return;
+      currentLang = lang;
+      document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+      for (const radio of el.langRadios) {
+        radio.checked = radio.value === lang;
+      }
+      try {
+        localStorage.setItem("deepseek_coop_lang", lang);
+      } catch {}
+      for (const node of document.querySelectorAll("[data-i18n]")) {
+        const key = node.getAttribute("data-i18n");
+        const val = t(key);
+        if (typeof val === "string") node.textContent = val;
+      }
+      renderApiKeyStatus(latestApiKeyStatus);
+      renderTasks(latestTasks);
+      if (lastStatusCustomText) {
+        el.saveStatus.textContent = lastStatusCustomText;
+      } else if (lastStatusKey) {
+        el.saveStatus.textContent = t(lastStatusKey);
+      }
+      if (persistToServer && isEmbedded) {
+        sendRequest("tools/call", {
+          name: "app_save_settings",
+          arguments: { language: lang },
+        }).catch(() => {});
+      }
+    }
+
+    for (const radio of el.langRadios) {
+      radio.addEventListener("change", () => {
+        if (!radio.checked) return;
+        applyLanguage(radio.value, true);
+      });
+    }
 
     const PRESETS = ["deepseek-flash", "deepseek-chat", "deepseek-reasoner"];
 
@@ -1039,9 +1292,9 @@
         cur.dshHome !== savedSnapshot.dshHome ||
         cur.dshBin !== savedSnapshot.dshBin;
       if (changed) {
-        setStatus("Unsaved changes", "dirty");
+        setStatusKey("statusDirty", "dirty");
       } else if (el.saveStatus.classList.contains("dirty")) {
-        setStatus("Ready");
+        setStatusKey("statusReady");
       }
     }
 
@@ -1076,19 +1329,30 @@
     }
 
     function setStatus(text, kind) {
+      lastStatusKey = "";
+      lastStatusKind = kind || "";
+      lastStatusCustomText = text;
       el.saveStatus.textContent = text;
+      el.saveStatus.className = "status-line" + (kind ? " " + kind : "");
+    }
+
+    function setStatusKey(key, kind) {
+      lastStatusKey = key;
+      lastStatusKind = kind || "";
+      lastStatusCustomText = "";
+      el.saveStatus.textContent = t(key);
       el.saveStatus.className = "status-line" + (kind ? " " + kind : "");
     }
 
     function formatStatusLabel(status) {
       const labels = {
-        running: "Running",
-        completed: "Completed",
-        failed: "Failed",
-        cancelled: "Cancelled",
-        timed_out: "Timed out",
+        running: t("stateRunning"),
+        completed: t("stateCompleted"),
+        failed: t("stateFailed"),
+        cancelled: t("stateCancelled"),
+        timed_out: t("stateTimedOut"),
       };
-      return labels[status] || status || "Unknown";
+      return labels[status] || status || t("stateUnknown");
     }
 
     function updatePolling(tasks) {
@@ -1102,28 +1366,24 @@
     }
 
     function renderTasks(tasks) {
-      const filtered = tasks.filter((t) => {
-        if (activeFilter === "running") return t.status === "running";
-        if (activeFilter === "done") return t.status !== "running";
+      const filtered = tasks.filter((item) => {
+        if (activeFilter === "running") return item.status === "running";
+        if (activeFilter === "done") return item.status !== "running";
         return true;
       });
 
-      const runningCount = tasks.filter((t) => t.status === "running").length;
-      el.taskCount.textContent = runningCount
-        ? `${runningCount} running, ${tasks.length} total`
-        : `${tasks.length} task${tasks.length === 1 ? "" : "s"}`;
+      const runningCount = tasks.filter((item) => item.status === "running").length;
+      el.taskCount.textContent = t("taskCount")(tasks.length, runningCount);
 
       if (!filtered.length) {
-        const title = tasks.length ? "No matching tasks" : "No delegated tasks yet";
-        const copy = tasks.length
-          ? "Switch the filter above to inspect tasks in other states."
-          : "Tasks dispatched from Antigravity via run_dsh_task or dispatch_dsh_task appear here with live status and output logs.";
+        const title = tasks.length ? t("emptyMatchTitle") : t("emptyTitle");
+        const copy = tasks.length ? t("emptyMatchCopy") : t("emptyCopy");
         el.taskList.innerHTML = `<div class="empty-state"><p class="empty-title">${title}</p><p class="empty-copy">${copy}</p></div>`;
         return;
       }
 
       el.taskList.innerHTML = "";
-      for (const t of filtered) {
+      for (const item of filtered) {
         const row = document.createElement("article");
         row.className = "task-row";
 
@@ -1135,11 +1395,11 @@
 
         const idEl = document.createElement("span");
         idEl.className = "task-id";
-        idEl.textContent = t.id || "dsh-task";
+        idEl.textContent = item.id || "dsh-task";
 
         const modelEl = document.createElement("span");
         modelEl.className = "task-model";
-        modelEl.textContent = t.model || "deepseek-flash";
+        modelEl.textContent = item.model || "deepseek-flash";
 
         identity.appendChild(idEl);
         identity.appendChild(modelEl);
@@ -1148,19 +1408,19 @@
         controls.className = "task-controls";
 
         const stateCell = document.createElement("span");
-        stateCell.className = `state-cell ${t.status || ""}`;
+        stateCell.className = `state-cell ${item.status || ""}`;
         const dot = document.createElement("span");
         dot.className = "state-dot";
         stateCell.appendChild(dot);
-        stateCell.appendChild(document.createTextNode(formatStatusLabel(t.status)));
+        stateCell.appendChild(document.createTextNode(formatStatusLabel(item.status)));
         controls.appendChild(stateCell);
 
-        if (t.status === "running") {
+        if (item.status === "running") {
           const cancelBtn = document.createElement("button");
           cancelBtn.type = "button";
           cancelBtn.className = "btn-text danger";
-          cancelBtn.textContent = "Cancel";
-          cancelBtn.onclick = () => cancelTask(t.id);
+          cancelBtn.textContent = t("cancelBtn");
+          cancelBtn.onclick = () => cancelTask(item.id);
           controls.appendChild(cancelBtn);
         }
 
@@ -1169,20 +1429,20 @@
 
         const prompt = document.createElement("p");
         prompt.className = "task-prompt";
-        prompt.textContent = t.taskPreview || "(No prompt preview)";
+        prompt.textContent = item.taskPreview || t("noPromptPreview");
 
         const sub = document.createElement("div");
         sub.className = "task-sub";
 
         const pathEl = document.createElement("span");
         pathEl.className = "task-path";
-        pathEl.title = t.workspaceDir || "";
-        pathEl.textContent = t.workspaceDir || "";
+        pathEl.title = item.workspaceDir || "";
+        pathEl.textContent = item.workspaceDir || "";
 
         const timeEl = document.createElement("span");
         timeEl.className = "task-time";
-        const exitPart = t.exitCode !== null && t.exitCode !== undefined ? `exit ${t.exitCode}, ` : "";
-        timeEl.textContent = `${exitPart}${t.elapsedSeconds ?? 0}s`;
+        const exitPart = item.exitCode !== null && item.exitCode !== undefined ? t("exitPrefix")(item.exitCode) : "";
+        timeEl.textContent = `${exitPart}${item.elapsedSeconds ?? 0}s`;
 
         sub.appendChild(pathEl);
         sub.appendChild(timeEl);
@@ -1191,13 +1451,13 @@
         row.appendChild(prompt);
         row.appendChild(sub);
 
-        const stdout = (t.stdoutTail || "").trim();
-        const stderr = (t.stderrTail || "").trim();
+        const stdout = (item.stdoutTail || "").trim();
+        const stderr = (item.stderrTail || "").trim();
         if (stdout || stderr) {
           const details = document.createElement("details");
           details.className = "task-logs";
           const summary = document.createElement("summary");
-          summary.textContent = stderr && !stdout ? "View error output" : "View output log";
+          summary.textContent = stderr && !stdout ? t("viewErrorOutput") : t("viewOutputLog");
           const pre = document.createElement("pre");
           pre.className = "log-output";
           const blocks = [];
@@ -1217,18 +1477,17 @@
     let apiKeySaving = false;
 
     function renderApiKeyStatus(info) {
-      const configured = Boolean(info && info.configured);
+      latestApiKeyStatus = info || { configured: false, masked: "", source: "none" };
+      const configured = Boolean(latestApiKeyStatus.configured);
       el.apiKeyStatus.className = "key-status" + (configured ? " configured" : "");
       const label = configured
-        ? info.source === "env"
-          ? `${info.masked || "Configured"} (env)`
-          : info.masked || "Configured"
-        : "Not configured";
+        ? latestApiKeyStatus.source === "env"
+          ? `${latestApiKeyStatus.masked || t("apiKeyConfigured")}${t("apiKeyEnvSuffix")}`
+          : latestApiKeyStatus.masked || t("apiKeyConfigured")
+        : t("apiKeyNotConfigured");
       el.apiKeyStatus.innerHTML = `<span class="state-dot"></span><span>${label}</span>`;
-      el.clearApiKeyBtn.hidden = !(configured && info.source === "dotenv");
-      el.apiKeyInput.placeholder = configured
-        ? "Enter a new key to replace existing .env key"
-        : "Paste sk-... to configure automatically";
+      el.clearApiKeyBtn.hidden = !(configured && latestApiKeyStatus.source === "dotenv");
+      el.apiKeyInput.placeholder = configured ? t("apiKeyPlaceholderReplace") : t("apiKeyPlaceholderNew");
     }
 
     async function autoConfigureApiKey(forceImmediate) {
@@ -1242,7 +1501,7 @@
       if (apiKeySaving) return;
 
       apiKeySaving = true;
-      setStatus("Configuring API key...");
+      setStatusKey("statusKeyConfiguring");
       const dshHome = el.dshHome.value.trim();
 
       if (!isEmbedded) {
@@ -1250,7 +1509,7 @@
         const masked = key.length <= 8 ? "****" : `${prefix}****${key.slice(-4)}`;
         el.apiKeyInput.value = "";
         renderApiKeyStatus({ configured: true, masked, source: "dotenv" });
-        setStatus("API key configured automatically", "ok");
+        setStatusKey("statusKeyConfiguredPreview", "ok");
         apiKeySaving = false;
         return;
       }
@@ -1262,9 +1521,9 @@
         });
         el.apiKeyInput.value = "";
         if (res && res.structuredContent) renderState(res.structuredContent);
-        setStatus("API key configured in .env", "ok");
+        setStatusKey("statusKeyConfigured", "ok");
       } catch (err) {
-        setStatus("API key setup failed: " + err.message, "err");
+        setStatus(t("errKeySetup") + err.message, "err");
       } finally {
         apiKeySaving = false;
       }
@@ -1274,7 +1533,7 @@
       const dshHome = el.dshHome.value.trim();
       if (!isEmbedded) {
         renderApiKeyStatus({ configured: false, masked: "", source: "none" });
-        setStatus("API key cleared", "ok");
+        setStatusKey("statusKeyClearedPreview", "ok");
         return;
       }
       try {
@@ -1283,9 +1542,9 @@
           arguments: { clear: true, dshHome },
         });
         if (res && res.structuredContent) renderState(res.structuredContent);
-        setStatus("API key removed from .env", "ok");
+        setStatusKey("statusKeyCleared", "ok");
       } catch (err) {
-        setStatus("Clear failed: " + err.message, "err");
+        setStatus(t("errClear") + err.message, "err");
       }
     }
 
@@ -1293,7 +1552,7 @@
       if (apiKeyTimer) clearTimeout(apiKeyTimer);
       const val = el.apiKeyInput.value.trim();
       if (!val) return;
-      setStatus("Auto-configuring API key...");
+      setStatusKey("statusKeyAuto");
       apiKeyTimer = setTimeout(() => autoConfigureApiKey(false), 600);
     });
 
@@ -1331,6 +1590,9 @@
         el.dshHome.value = normalized.dshHome;
         el.dshBin.value = normalized.dshBin;
         el.activeModelSummary.textContent = normalized.model;
+        if ((s.language === "zh" || s.language === "en") && s.language !== currentLang) {
+          applyLanguage(s.language, false);
+        }
       }
       if (state.apiKeyStatus) {
         renderApiKeyStatus(state.apiKeyStatus);
@@ -1346,12 +1608,12 @@
         const res = await sendRequest("tools/call", { name: "app_get_state", arguments: {} });
         if (res && res.structuredContent) renderState(res.structuredContent);
       } catch (err) {
-        setStatus("Load failed: " + err.message, "err");
+        setStatus(t("errLoad") + err.message, "err");
       }
     }
 
     async function saveSettings() {
-      const payload = readFormValues();
+      const payload = { ...readFormValues(), language: currentLang };
       const pendingKey = el.apiKeyInput.value.trim();
       if (pendingKey) {
         payload.apiKey = pendingKey;
@@ -1365,11 +1627,11 @@
           el.apiKeyInput.value = "";
           renderApiKeyStatus({ configured: true, masked, source: "dotenv" });
         }
-        setStatus("Preview saved locally", "ok");
+        setStatusKey("statusPreviewSaved", "ok");
         return;
       }
       el.saveBtn.disabled = true;
-      setStatus("Saving...");
+      setStatusKey("statusSaving");
       try {
         const res = await sendRequest("tools/call", {
           name: "app_save_settings",
@@ -1377,9 +1639,9 @@
         });
         if (pendingKey) el.apiKeyInput.value = "";
         if (res && res.structuredContent) renderState(res.structuredContent);
-        setStatus(pendingKey ? "Configuration & API key saved" : "Configuration saved", "ok");
+        setStatusKey(pendingKey ? "statusSavedWithKey" : "statusSaved", "ok");
       } catch (err) {
-        setStatus("Save failed: " + err.message, "err");
+        setStatus(t("errSave") + err.message, "err");
       } finally {
         el.saveBtn.disabled = false;
       }
@@ -1387,7 +1649,7 @@
 
     async function cancelTask(taskId) {
       if (!isEmbedded) {
-        latestTasks = latestTasks.map((t) => (t.id === taskId ? { ...t, status: "cancelled", exitCode: 130 } : t));
+        latestTasks = latestTasks.map((item) => (item.id === taskId ? { ...item, status: "cancelled", exitCode: 130 } : item));
         renderTasks(latestTasks);
         return;
       }
@@ -1398,7 +1660,7 @@
         });
         if (res && res.structuredContent) renderState(res.structuredContent);
       } catch (err) {
-        setStatus("Cancel failed: " + err.message, "err");
+        setStatus(t("errCancel") + err.message, "err");
       }
     }
 
@@ -1411,6 +1673,8 @@
         saveSettings();
       }
     });
+
+    applyLanguage(currentLang, false);
 
     (async () => {
       const params = new URLSearchParams(window.location.search);
@@ -1472,13 +1736,13 @@
             : [],
         };
         renderState(demoState);
-        setStatus("Standalone preview");
+        setStatusKey("statusPreview");
         return;
       }
 
       try {
         const initRes = await sendRequest("ui/initialize", {
-          appInfo: { name: "Deepseek Co-Op", version: "0.1.3" },
+          appInfo: { name: "Deepseek Co-Op", version: "0.1.4" },
           appCapabilities: { availableDisplayModes: ["inline"] },
           protocolVersion: "2026-01-26",
         });
@@ -1486,7 +1750,7 @@
         sendNotification("ui/notifications/initialized");
         await loadState();
       } catch (err) {
-        setStatus("Init error: " + err.message, "err");
+        setStatus(t("errInit") + err.message, "err");
       }
     })();
   </script>
