@@ -115,6 +115,76 @@
       height: 3px;
       width: 100%;
       background: linear-gradient(90deg, var(--sky) 0%, var(--accent) 100%);
+      transition: opacity 180ms var(--ease-out);
+    }
+
+    body.is-paused .top-rail {
+      opacity: 0.25;
+    }
+
+    .coop-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+      flex-shrink: 0;
+    }
+
+    .coop-switch input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .switch-track {
+      position: relative;
+      width: 34px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      transition: background-color 160ms var(--ease-out);
+      flex-shrink: 0;
+    }
+
+    .switch-thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
+      transition: transform 160ms var(--ease-out);
+    }
+
+    .coop-switch input:checked + .switch-track {
+      background: var(--accent);
+    }
+
+    .coop-switch input:checked + .switch-track .switch-thumb {
+      transform: translateX(14px);
+    }
+
+    .coop-switch input:focus-visible + .switch-track {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .switch-label {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .coop-switch input:checked ~ .switch-label {
+      color: var(--text-primary);
+    }
+
+    body.is-paused .route-summary {
+      opacity: 0.55;
     }
 
     .masthead {
@@ -848,7 +918,7 @@
           <circle cx="73" cy="81" r="2.8" fill="#FFFFFF" />
         </svg>
         <h1 class="brand-title">Deepseek Co-Op</h1>
-        <span class="brand-version">0.1.4</span>
+        <span class="brand-version">0.1.5</span>
       </div>
 
       <div class="masthead-right">
@@ -859,6 +929,12 @@
           </svg>
           <span id="activeModelSummary" class="route-model">deepseek-flash</span>
         </div>
+
+        <label class="coop-switch" title="Toggle DeepSeek delegation">
+          <input type="checkbox" role="switch" id="coopEnabledToggle" checked />
+          <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+          <span id="coopSwitchLabel" class="switch-label">Active</span>
+        </label>
 
         <div class="lang-toggle" role="radiogroup" aria-label="Language">
           <input type="radio" name="uiLang" id="langZh" value="zh" />
@@ -1045,6 +1121,11 @@
         statusKeyConfiguredPreview: "API key configured automatically",
         statusKeyCleared: "API key removed from .env",
         statusKeyClearedPreview: "API key cleared",
+        coopOn: "Active",
+        coopOff: "Paused",
+        statusCoopOn: "DeepSeek delegation enabled",
+        statusCoopOff: "DeepSeek delegation paused",
+        errToggle: "Toggle failed: ",
         errLoad: "Load failed: ",
         errSave: "Save failed: ",
         errCancel: "Cancel failed: ",
@@ -1109,6 +1190,11 @@
         statusKeyConfiguredPreview: "API 密钥已自动配置",
         statusKeyCleared: "API 密钥已从 .env 清除",
         statusKeyClearedPreview: "API 密钥已清除",
+        coopOn: "已开启",
+        coopOff: "已暂停",
+        statusCoopOn: "已开启 DeepSeek 委派",
+        statusCoopOff: "已关闭 DeepSeek 委派",
+        errToggle: "切换失败：",
         errLoad: "加载失败：",
         errSave: "保存失败：",
         errCancel: "取消失败：",
@@ -1220,10 +1306,49 @@
       taskList: document.getElementById("taskList"),
       taskCount: document.getElementById("taskCount"),
       activeModelSummary: document.getElementById("activeModelSummary"),
+      coopEnabledToggle: document.getElementById("coopEnabledToggle"),
+      coopSwitchLabel: document.getElementById("coopSwitchLabel"),
       presetRadios: Array.from(document.querySelectorAll('input[name="modelPreset"]')),
       filterRadios: Array.from(document.querySelectorAll('input[name="taskFilter"]')),
       langRadios: Array.from(document.querySelectorAll('input[name="uiLang"]')),
     };
+
+    let coopEnabled = true;
+
+    function renderCoopToggle(enabled) {
+      coopEnabled = Boolean(enabled);
+      el.coopEnabledToggle.checked = coopEnabled;
+      el.coopSwitchLabel.textContent = coopEnabled ? t("coopOn") : t("coopOff");
+      document.body.classList.toggle("is-paused", !coopEnabled);
+      el.activeModelSummary.textContent = coopEnabled
+        ? el.modelId.value.trim() || "deepseek-flash"
+        : t("coopOff");
+    }
+
+    async function handleCoopToggle() {
+      const nextEnabled = el.coopEnabledToggle.checked;
+      renderCoopToggle(nextEnabled);
+      if (!isEmbedded) {
+        setStatusKey(nextEnabled ? "statusCoopOn" : "statusCoopOff", nextEnabled ? "ok" : "");
+        return;
+      }
+      el.coopEnabledToggle.disabled = true;
+      try {
+        const res = await sendRequest("tools/call", {
+          name: "app_save_settings",
+          arguments: { enabled: nextEnabled },
+        });
+        if (res && res.structuredContent) renderState(res.structuredContent);
+        setStatusKey(nextEnabled ? "statusCoopOn" : "statusCoopOff", nextEnabled ? "ok" : "");
+      } catch (err) {
+        renderCoopToggle(!nextEnabled);
+        setStatus(t("errToggle") + err.message, "err");
+      } finally {
+        el.coopEnabledToggle.disabled = false;
+      }
+    }
+
+    el.coopEnabledToggle.addEventListener("change", handleCoopToggle);
 
     function applyLanguage(lang, persistToServer) {
       if (lang !== "zh" && lang !== "en") return;
@@ -1240,6 +1365,7 @@
         const val = t(key);
         if (typeof val === "string") node.textContent = val;
       }
+      renderCoopToggle(coopEnabled);
       renderApiKeyStatus(latestApiKeyStatus);
       renderTasks(latestTasks);
       if (lastStatusCustomText) {
@@ -1282,7 +1408,9 @@
     }
 
     function updateDirtyState() {
-      el.activeModelSummary.textContent = el.modelId.value.trim() || "deepseek-flash";
+      el.activeModelSummary.textContent = coopEnabled
+        ? el.modelId.value.trim() || "deepseek-flash"
+        : t("coopOff");
       if (!savedSnapshot) return;
       const cur = readFormValues();
       const changed =
@@ -1589,7 +1717,7 @@
         el.timeoutSeconds.value = normalized.timeoutSeconds;
         el.dshHome.value = normalized.dshHome;
         el.dshBin.value = normalized.dshBin;
-        el.activeModelSummary.textContent = normalized.model;
+        renderCoopToggle(s.enabled !== false);
         if ((s.language === "zh" || s.language === "en") && s.language !== currentLang) {
           applyLanguage(s.language, false);
         }
@@ -1613,7 +1741,7 @@
     }
 
     async function saveSettings() {
-      const payload = { ...readFormValues(), language: currentLang };
+      const payload = { ...readFormValues(), language: currentLang, enabled: coopEnabled };
       const pendingKey = el.apiKeyInput.value.trim();
       if (pendingKey) {
         payload.apiKey = pendingKey;
@@ -1742,7 +1870,7 @@
 
       try {
         const initRes = await sendRequest("ui/initialize", {
-          appInfo: { name: "Deepseek Co-Op", version: "0.1.4" },
+          appInfo: { name: "Deepseek Co-Op", version: "0.1.5" },
           appCapabilities: { availableDisplayModes: ["inline"] },
           protocolVersion: "2026-01-26",
         });

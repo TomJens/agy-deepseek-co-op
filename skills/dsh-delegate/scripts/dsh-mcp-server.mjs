@@ -37,6 +37,7 @@ function normalizeLanguage(val) {
 
 function defaultSettings() {
   return {
+    enabled: process.env.DSH_COOP_ENABLED === "false" ? false : true,
     model: process.env.DSH_MODEL?.trim() || "deepseek-flash",
     provider: process.env.DSH_PROVIDER?.trim() || "deepseek-official",
     dshBin: process.env.DSH_BIN?.trim() || "dsh",
@@ -52,6 +53,7 @@ function loadSettings() {
     const raw = fs.readFileSync(SETTINGS_FILE, "utf8");
     const parsed = JSON.parse(raw);
     return {
+      enabled: typeof parsed.enabled === "boolean" ? parsed.enabled : defaults.enabled,
       model: typeof parsed.model === "string" && parsed.model.trim() ? parsed.model.trim() : defaults.model,
       provider:
         typeof parsed.provider === "string" && parsed.provider.trim() ? parsed.provider.trim() : defaults.provider,
@@ -71,6 +73,7 @@ function loadSettings() {
 function saveSettings(patch) {
   const current = loadSettings();
   const next = {
+    enabled: typeof patch.enabled === "boolean" ? patch.enabled : current.enabled,
     model: typeof patch.model === "string" && patch.model.trim() ? patch.model.trim() : current.model,
     provider: typeof patch.provider === "string" && patch.provider.trim() ? patch.provider.trim() : current.provider,
     dshBin: typeof patch.dshBin === "string" && patch.dshBin.trim() ? patch.dshBin.trim() : current.dshBin,
@@ -214,6 +217,13 @@ function getAppState() {
 }
 
 function startDshProcess({ task, workspaceDir, sessionId, jsonEvents, model, provider }) {
+  const settings = loadSettings();
+  if (!settings.enabled) {
+    return {
+      error:
+        "Deepseek Co-Op delegation is currently PAUSED via the toggle switch in the Deepseek Co-Op panel. Handle this task directly in Antigravity without calling DSH, or ask the user to re-enable Co-Op.",
+    };
+  }
   if (typeof task !== "string" || !task.trim()) {
     return { error: "Error: 'task' must be a non-empty string." };
   }
@@ -229,7 +239,6 @@ function startDshProcess({ task, workspaceDir, sessionId, jsonEvents, model, pro
     return { error: `Error accessing workspaceDir '${workspaceDir}': ${err.message}` };
   }
 
-  const settings = loadSettings();
   const activeModel = typeof model === "string" && model.trim() ? model.trim() : settings.model;
   const activeProvider = typeof provider === "string" && provider.trim() ? provider.trim() : settings.provider;
   const dshHome = settings.dshHome;
@@ -447,6 +456,7 @@ const TOOLS = [
         dshBin: { type: "string" },
         apiKey: { type: "string" },
         language: { type: "string" },
+        enabled: { type: "boolean" },
       },
     },
     _meta: { ui: { visibility: ["app"] } },
@@ -511,7 +521,7 @@ rl.on("line", async (line) => {
       sendResult(id, {
         protocolVersion: params?.protocolVersion || "2024-11-05",
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: "dsh-mcp-server", version: "0.1.4" },
+        serverInfo: { name: "dsh-mcp-server", version: "0.1.5" },
       });
     } else if (method === "ping") {
       sendResult(id, {});
@@ -605,7 +615,7 @@ rl.on("line", async (line) => {
           content: [
             {
               type: "text",
-              text: `Deepseek Co-Op active Executor model: ${state.settings.model} (${state.settings.provider}). Recent tasks: ${state.tasks.length}.`,
+              text: `Deepseek Co-Op [${state.settings.enabled ? "ON" : "PAUSED"}] Executor model: ${state.settings.model} (${state.settings.provider}). Recent tasks: ${state.tasks.length}.`,
             },
           ],
           structuredContent: state,

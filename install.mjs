@@ -64,7 +64,7 @@ fs.writeFileSync(
   "utf8"
 );
 
-console.log(`Installed deepseek-co-op v0.1.4 to: ${targetPluginDir}`);
+console.log(`Installed deepseek-co-op v0.1.5 to: ${targetPluginDir}`);
 console.log(`Configured MCP server using node: ${process.execPath}`);
 console.log(
   `DSH_BIN=${dshBin}${dshHome ? `, DSH_HOME=${dshHome}` : " (DSH_HOME defaults to ~/.dsh-headless)"}${model ? `, DSH_MODEL=${model}` : ""}`
