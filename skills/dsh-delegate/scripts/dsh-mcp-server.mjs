@@ -5,6 +5,12 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
+import {
+  DEFAULT_LMSTUDIO_BASE_URL,
+  ensureLmStudioServer,
+  normalizeBaseUrl,
+  runLmStudioTask,
+} from "./lmstudio-runner.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -12,6 +18,7 @@ const __dirname = path.dirname(__filename);
 const PATCH_PATH = path.resolve(__dirname, "../resources/headless-safe.patch.yml");
 const SETTINGS_HTML_PATH = path.resolve(__dirname, "../resources/settings.html");
 const APP_URI = "ui://dsh-coop/settings.html";
+const MAX_OUTPUT_BUFFER_CHARS = 200 * 1024;
 
 function parseDataDir(argv) {
   for (let i = 0; i < argv.length; i++) {
@@ -29,20 +36,44 @@ function parseDataDir(argv) {
 
 const DATA_DIR = parseDataDir(process.argv.slice(2));
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
+const LMSTUDIO_ENV_FILE = path.join(DATA_DIR, ".lmstudio.env");
 
 function normalizeLanguage(val) {
   if (val === "zh" || val === "en") return val;
   return "";
 }
 
+function normalizeBackend(val) {
+  if (val === "lmstudio" || val === "deepseek") return val;
+  return "";
+}
+
+function normalizeLmStudioMode(val) {
+  if (val === "agent" || val === "chat") return val;
+  return "";
+}
+
+function clampInt(val, min, max, fallback) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(num)));
+}
+
 function defaultSettings() {
   return {
     enabled: process.env.DSH_COOP_ENABLED === "false" ? false : true,
+    backend: normalizeBackend(process.env.DSH_DEFAULT_BACKEND?.trim()) || "deepseek",
     model: process.env.DSH_MODEL?.trim() || "deepseek-flash",
     provider: process.env.DSH_PROVIDER?.trim() || "deepseek-official",
     dshBin: process.env.DSH_BIN?.trim() || "dsh",
     dshHome: process.env.DSH_HOME?.trim() || path.join(os.homedir(), ".dsh-headless"),
-    timeoutSeconds: Number(process.env.DSH_TIMEOUT_SECONDS) || 300,
+    lmstudioBaseUrl: normalizeBaseUrl(process.env.LMSTUDIO_BASE_URL || DEFAULT_LMSTUDIO_BASE_URL),
+    lmstudioModel: process.env.LMSTUDIO_MODEL?.trim() || "",
+    lmstudioMode: normalizeLmStudioMode(process.env.LMSTUDIO_MODE?.trim()) || "agent",
+    lmstudioMaxTurns: clampInt(process.env.LMSTUDIO_MAX_TURNS, 1, 30, 10),
+    lmstudioSerialQueue: process.env.LMSTUDIO_SERIAL_QUEUE === "false" ? false : true,
+    lmstudioAutoStart: process.env.LMSTUDIO_AUTO_START === "false" ? false : true,
+    timeoutSeconds: clampInt(process.env.DSH_TIMEOUT_SECONDS, 30, 1800, 300),
     language: normalizeLanguage(process.env.DSH_UI_LANG?.trim()),
   };
 }
@@ -54,15 +85,25 @@ function loadSettings() {
     const parsed = JSON.parse(raw);
     return {
       enabled: typeof parsed.enabled === "boolean" ? parsed.enabled : defaults.enabled,
+      backend: normalizeBackend(parsed.backend) || defaults.backend,
       model: typeof parsed.model === "string" && parsed.model.trim() ? parsed.model.trim() : defaults.model,
       provider:
         typeof parsed.provider === "string" && parsed.provider.trim() ? parsed.provider.trim() : defaults.provider,
       dshBin: typeof parsed.dshBin === "string" && parsed.dshBin.trim() ? parsed.dshBin.trim() : defaults.dshBin,
       dshHome: typeof parsed.dshHome === "string" && parsed.dshHome.trim() ? parsed.dshHome.trim() : defaults.dshHome,
-      timeoutSeconds:
-        Number.isFinite(Number(parsed.timeoutSeconds)) && Number(parsed.timeoutSeconds) >= 30
-          ? Math.min(1800, Math.round(Number(parsed.timeoutSeconds)))
-          : defaults.timeoutSeconds,
+      lmstudioBaseUrl:
+        typeof parsed.lmstudioBaseUrl === "string" && parsed.lmstudioBaseUrl.trim()
+          ? normalizeBaseUrl(parsed.lmstudioBaseUrl)
+          : defaults.lmstudioBaseUrl,
+      lmstudioModel:
+        typeof parsed.lmstudioModel === "string" ? parsed.lmstudioModel.trim() : defaults.lmstudioModel,
+      lmstudioMode: normalizeLmStudioMode(parsed.lmstudioMode) || defaults.lmstudioMode,
+      lmstudioMaxTurns: clampInt(parsed.lmstudioMaxTurns, 1, 30, defaults.lmstudioMaxTurns),
+      lmstudioSerialQueue:
+        typeof parsed.lmstudioSerialQueue === "boolean" ? parsed.lmstudioSerialQueue : defaults.lmstudioSerialQueue,
+      lmstudioAutoStart:
+        typeof parsed.lmstudioAutoStart === "boolean" ? parsed.lmstudioAutoStart : defaults.lmstudioAutoStart,
+      timeoutSeconds: clampInt(parsed.timeoutSeconds, 30, 1800, defaults.timeoutSeconds),
       language: normalizeLanguage(parsed.language) || defaults.language,
     };
   } catch {
@@ -74,13 +115,29 @@ function saveSettings(patch) {
   const current = loadSettings();
   const next = {
     enabled: typeof patch.enabled === "boolean" ? patch.enabled : current.enabled,
+    backend: normalizeBackend(patch.backend) || current.backend,
     model: typeof patch.model === "string" && patch.model.trim() ? patch.model.trim() : current.model,
     provider: typeof patch.provider === "string" && patch.provider.trim() ? patch.provider.trim() : current.provider,
     dshBin: typeof patch.dshBin === "string" && patch.dshBin.trim() ? patch.dshBin.trim() : current.dshBin,
     dshHome: typeof patch.dshHome === "string" && patch.dshHome.trim() ? patch.dshHome.trim() : current.dshHome,
+    lmstudioBaseUrl:
+      typeof patch.lmstudioBaseUrl === "string" && patch.lmstudioBaseUrl.trim()
+        ? normalizeBaseUrl(patch.lmstudioBaseUrl)
+        : current.lmstudioBaseUrl,
+    lmstudioModel:
+      typeof patch.lmstudioModel === "string" ? patch.lmstudioModel.trim() : current.lmstudioModel,
+    lmstudioMode: normalizeLmStudioMode(patch.lmstudioMode) || current.lmstudioMode,
+    lmstudioMaxTurns:
+      patch.lmstudioMaxTurns !== undefined
+        ? clampInt(patch.lmstudioMaxTurns, 1, 30, current.lmstudioMaxTurns)
+        : current.lmstudioMaxTurns,
+    lmstudioSerialQueue:
+      typeof patch.lmstudioSerialQueue === "boolean" ? patch.lmstudioSerialQueue : current.lmstudioSerialQueue,
+    lmstudioAutoStart:
+      typeof patch.lmstudioAutoStart === "boolean" ? patch.lmstudioAutoStart : current.lmstudioAutoStart,
     timeoutSeconds:
-      Number.isFinite(Number(patch.timeoutSeconds)) && Number(patch.timeoutSeconds) >= 30
-        ? Math.min(1800, Math.round(Number(patch.timeoutSeconds)))
+      patch.timeoutSeconds !== undefined
+        ? clampInt(patch.timeoutSeconds, 30, 1800, current.timeoutSeconds)
         : current.timeoutSeconds,
     language: normalizeLanguage(patch.language) || current.language,
   };
@@ -104,15 +161,43 @@ function writeModelPatch(provider, model) {
   return patchFile;
 }
 
-function readDotEnvApiKey(dshHome) {
+function readEnvFileKey(envFile, varName) {
   try {
-    const content = fs.readFileSync(path.join(dshHome, ".env"), "utf8");
-    const match = content.match(/^\s*DEEPSEEK_API_KEY\s*=\s*(.+?)\s*$/m);
+    const content = fs.readFileSync(envFile, "utf8");
+    const regex = new RegExp(`^\\s*${varName}\\s*=\\s*(.+?)\\s*$`, "m");
+    const match = content.match(regex);
     if (!match) return "";
     return match[1].replace(/^["']|["']$/g, "").trim();
   } catch {
     return "";
   }
+}
+
+function writeEnvFileKey(envFile, varName, rawKey) {
+  const cleanKey = typeof rawKey === "string" ? rawKey.replace(/[\r\n]/g, "").trim() : "";
+  fs.mkdirSync(path.dirname(envFile), { recursive: true });
+  const lineMatcher = new RegExp(`^\\s*${varName}\\s*=`);
+  let lines = [];
+  try {
+    lines = fs
+      .readFileSync(envFile, "utf8")
+      .split(/\r?\n/)
+      .filter((line) => !lineMatcher.test(line));
+  } catch {
+    lines = [];
+  }
+  while (lines.length && !lines[lines.length - 1].trim()) {
+    lines.pop();
+  }
+  if (cleanKey) {
+    lines.push(`${varName}=${cleanKey}`);
+  }
+  const output = lines.length ? lines.join("\n") + "\n" : "";
+  fs.writeFileSync(envFile, output, { encoding: "utf8", mode: 0o600 });
+}
+
+function readDotEnvApiKey(dshHome) {
+  return readEnvFileKey(path.join(dshHome, ".env"), "DEEPSEEK_API_KEY");
 }
 
 function hasDotEnvApiKey(dshHome) {
@@ -140,27 +225,30 @@ function getApiKeyStatus(dshHome) {
 }
 
 function writeDotEnvApiKey(dshHome, rawKey) {
-  const cleanKey = typeof rawKey === "string" ? rawKey.replace(/[\r\n]/g, "").trim() : "";
-  fs.mkdirSync(dshHome, { recursive: true });
   const envFile = path.join(dshHome, ".env");
-  let lines = [];
-  try {
-    lines = fs
-      .readFileSync(envFile, "utf8")
-      .split(/\r?\n/)
-      .filter((line) => !/^\s*DEEPSEEK_API_KEY\s*=/.test(line));
-  } catch {
-    lines = [];
-  }
-  while (lines.length && !lines[lines.length - 1].trim()) {
-    lines.pop();
-  }
-  if (cleanKey) {
-    lines.push(`DEEPSEEK_API_KEY=${cleanKey}`);
-  }
-  const output = lines.length ? lines.join("\n") + "\n" : "";
-  fs.writeFileSync(envFile, output, { encoding: "utf8", mode: 0o600 });
+  writeEnvFileKey(envFile, "DEEPSEEK_API_KEY", rawKey);
   return getApiKeyStatus(dshHome);
+}
+
+function getLmStudioApiKey() {
+  return readEnvFileKey(LMSTUDIO_ENV_FILE, "LMSTUDIO_API_KEY") || (process.env.LMSTUDIO_API_KEY || "").trim();
+}
+
+function getLmStudioApiKeyStatus() {
+  const fileKey = readEnvFileKey(LMSTUDIO_ENV_FILE, "LMSTUDIO_API_KEY");
+  if (fileKey) {
+    return { configured: true, masked: maskApiKey(fileKey), source: "dotenv" };
+  }
+  const procKey = (process.env.LMSTUDIO_API_KEY || "").trim();
+  if (procKey) {
+    return { configured: true, masked: maskApiKey(procKey), source: "env" };
+  }
+  return { configured: false, masked: "", source: "none" };
+}
+
+function writeLmStudioApiKey(rawKey) {
+  writeEnvFileKey(LMSTUDIO_ENV_FILE, "LMSTUDIO_API_KEY", rawKey);
+  return getLmStudioApiKeyStatus();
 }
 
 function spawnDsh(dshBin, args, cwd, env) {
@@ -176,29 +264,48 @@ function spawnDsh(dshBin, args, cwd, env) {
   return spawn(dshBin, args, options);
 }
 
+function appendCapped(buf, chunk) {
+  const next = buf + chunk;
+  if (next.length > MAX_OUTPUT_BUFFER_CHARS) {
+    return next.slice(-MAX_OUTPUT_BUFFER_CHARS);
+  }
+  return next;
+}
+
 const tasks = new Map();
 const MAX_TASKS = 20;
+const lmstudioQueue = [];
+let lmstudioRunning = false;
 
 function trimTasks() {
   while (tasks.size > MAX_TASKS) {
-    const oldestKey = tasks.keys().next().value;
-    const oldest = tasks.get(oldestKey);
-    if (oldest && oldest.status === "running") break;
-    tasks.delete(oldestKey);
+    let evictKey = null;
+    for (const [key, value] of tasks.entries()) {
+      if (value.status !== "running" && value.status !== "queued") {
+        evictKey = key;
+        break;
+      }
+    }
+    if (!evictKey) break;
+    tasks.delete(evictKey);
   }
 }
 
 function serializeTask(entry) {
   const endMs = entry.finishedAt || Date.now();
+  const elapsedSeconds = entry.startedAt ? Math.max(0, Math.round((endMs - entry.startedAt) / 1000)) : 0;
   return {
     id: entry.id,
+    backend: entry.backend,
+    mode: entry.mode,
+    turns: entry.turns,
     status: entry.status,
     model: entry.model,
     provider: entry.provider,
     workspaceDir: entry.workspaceDir,
     taskPreview: entry.task.length > 140 ? entry.task.slice(0, 140) + "..." : entry.task,
     exitCode: entry.exitCode,
-    elapsedSeconds: Math.max(0, Math.round((endMs - entry.startedAt) / 1000)),
+    elapsedSeconds,
     stdoutTail: entry.stdout.slice(-4000),
     stderrTail: entry.stderr.slice(-2000),
   };
@@ -212,33 +319,12 @@ function getAppState() {
   return {
     settings,
     apiKeyStatus: getApiKeyStatus(settings.dshHome),
+    lmstudioApiKeyStatus: getLmStudioApiKeyStatus(),
     tasks: taskList,
   };
 }
 
-function startDshProcess({ task, workspaceDir, sessionId, jsonEvents, model, provider }) {
-  const settings = loadSettings();
-  if (!settings.enabled) {
-    return {
-      error:
-        "Deepseek Co-Op delegation is currently PAUSED via the toggle switch in the Deepseek Co-Op panel. Handle this task directly in Antigravity without calling DSH, or ask the user to re-enable Co-Op.",
-    };
-  }
-  if (typeof task !== "string" || !task.trim()) {
-    return { error: "Error: 'task' must be a non-empty string." };
-  }
-  if (typeof workspaceDir !== "string" || !workspaceDir.trim()) {
-    return { error: "Error: 'workspaceDir' must be a non-empty path." };
-  }
-  try {
-    const stat = fs.statSync(workspaceDir);
-    if (!stat.isDirectory()) {
-      return { error: `Error: '${workspaceDir}' is not a directory.` };
-    }
-  } catch (err) {
-    return { error: `Error accessing workspaceDir '${workspaceDir}': ${err.message}` };
-  }
-
+function startDshProcess({ task, workspaceDir, sessionId, jsonEvents, model, provider }, settings) {
   const activeModel = typeof model === "string" && model.trim() ? model.trim() : settings.model;
   const activeProvider = typeof provider === "string" && provider.trim() ? provider.trim() : settings.provider;
   const dshHome = settings.dshHome;
@@ -267,6 +353,9 @@ function startDshProcess({ task, workspaceDir, sessionId, jsonEvents, model, pro
   const id = `dsh-${crypto.randomBytes(3).toString("hex")}`;
   const entry = {
     id,
+    backend: "deepseek",
+    mode: null,
+    turns: null,
     task,
     workspaceDir,
     model: activeModel,
@@ -278,6 +367,9 @@ function startDshProcess({ task, workspaceDir, sessionId, jsonEvents, model, pro
     stdout: "",
     stderr: "",
     child: null,
+    abortController: null,
+    cancelReason: null,
+    queuedFinish: null,
     timer: null,
     donePromise: null,
   };
@@ -310,13 +402,13 @@ function startDshProcess({ task, workspaceDir, sessionId, jsonEvents, model, pro
     }, timeoutMs);
 
     child.stdout.on("data", (chunk) => {
-      entry.stdout += chunk.toString("utf8");
+      entry.stdout = appendCapped(entry.stdout, chunk.toString("utf8"));
     });
     child.stderr.on("data", (chunk) => {
-      entry.stderr += chunk.toString("utf8");
+      entry.stderr = appendCapped(entry.stderr, chunk.toString("utf8"));
     });
     child.on("error", (err) => {
-      entry.stderr += `\nFailed to spawn '${dshBin}': ${err.message}`;
+      entry.stderr = appendCapped(entry.stderr, `\nFailed to spawn '${dshBin}': ${err.message}`);
       finish("failed", 1);
     });
     child.on("close", (code) => {
@@ -334,10 +426,217 @@ function startDshProcess({ task, workspaceDir, sessionId, jsonEvents, model, pro
   return { entry };
 }
 
+function drainLmStudioQueue() {
+  if (lmstudioRunning || !lmstudioQueue.length) return;
+  const next = lmstudioQueue.shift();
+  if (!next) return;
+  next();
+}
+
+function startLmStudioTask({ task, workspaceDir, model, mode, maxTurns }, settings) {
+  const activeModel = typeof model === "string" && model.trim() ? model.trim() : settings.lmstudioModel;
+  const activeMode = normalizeLmStudioMode(mode) || settings.lmstudioMode || "agent";
+  const activeMaxTurns =
+    maxTurns !== undefined ? clampInt(maxTurns, 1, 30, settings.lmstudioMaxTurns) : settings.lmstudioMaxTurns;
+  const baseUrl = settings.lmstudioBaseUrl;
+  const apiKey = getLmStudioApiKey();
+  const timeoutMs = settings.timeoutSeconds * 1000;
+  const useSerialQueue = settings.lmstudioSerialQueue !== false;
+
+  const id = `lms-${crypto.randomBytes(3).toString("hex")}`;
+  const entry = {
+    id,
+    backend: "lmstudio",
+    mode: activeMode,
+    turns: null,
+    task,
+    workspaceDir,
+    model: activeModel || "auto",
+    provider: baseUrl,
+    status: useSerialQueue && lmstudioRunning ? "queued" : "running",
+    startedAt: null,
+    finishedAt: null,
+    exitCode: null,
+    stdout: "",
+    stderr: "",
+    child: null,
+    abortController: null,
+    cancelReason: null,
+    queuedFinish: null,
+    timer: null,
+    donePromise: null,
+  };
+
+  tasks.set(id, entry);
+  trimTasks();
+
+  entry.donePromise = new Promise((resolve) => {
+    let settled = false;
+    const finalize = (status, code) => {
+      if (settled) return;
+      settled = true;
+      if (entry.timer) {
+        clearTimeout(entry.timer);
+        entry.timer = null;
+      }
+      entry.status = status;
+      entry.exitCode = code;
+      entry.finishedAt = Date.now();
+      entry.abortController = null;
+      entry.queuedFinish = null;
+      resolve(entry);
+    };
+
+    entry.queuedFinish = () => {
+      entry.stderr = appendCapped(entry.stderr, "Task cancelled while waiting in LM Studio serial queue.\n");
+      finalize("cancelled", 130);
+    };
+
+    const launch = async () => {
+      if (settled || entry.status === "cancelled") {
+        drainLmStudioQueue();
+        return;
+      }
+
+      if (useSerialQueue) {
+        lmstudioRunning = true;
+      }
+
+      entry.status = "running";
+      entry.startedAt = Date.now();
+      const abortController = new AbortController();
+      entry.abortController = abortController;
+
+      entry.timer = setTimeout(() => {
+        entry.cancelReason = "timed_out";
+        abortController.abort(new Error(`Timed out after ${settings.timeoutSeconds}s`));
+      }, timeoutMs);
+
+      try {
+        const result = await runLmStudioTask({
+          task,
+          workspaceDir,
+          baseUrl,
+          model: activeModel,
+          apiKey,
+          mode: activeMode,
+          maxTurns: activeMaxTurns,
+          autoStart: settings.lmstudioAutoStart !== false,
+          timeoutMs,
+          signal: abortController.signal,
+          onLog: (chunk) => {
+            entry.stdout = appendCapped(entry.stdout, chunk);
+          },
+          onErrLog: (chunk) => {
+            entry.stderr = appendCapped(entry.stderr, chunk);
+          },
+        });
+        if (result.model) entry.model = result.model;
+        entry.turns = result.turns ?? null;
+
+        if (entry.cancelReason === "cancelled") {
+          finalize("cancelled", 130);
+        } else if (entry.cancelReason === "timed_out") {
+          finalize("timed_out", 124);
+        } else {
+          finalize("completed", result.exitCode ?? 0);
+        }
+      } catch (err) {
+        if (entry.cancelReason === "cancelled") {
+          entry.stderr = appendCapped(entry.stderr, "\nTask cancelled.\n");
+          finalize("cancelled", 130);
+        } else if (entry.cancelReason === "timed_out") {
+          entry.stderr = appendCapped(entry.stderr, `\nTimed out after ${settings.timeoutSeconds}s.\n`);
+          finalize("timed_out", 124);
+        } else {
+          entry.stderr = appendCapped(entry.stderr, `\n${err?.message || String(err)}\n`);
+          finalize("failed", 1);
+        }
+      } finally {
+        if (useSerialQueue) {
+          lmstudioRunning = false;
+          drainLmStudioQueue();
+        }
+      }
+    };
+
+    if (useSerialQueue && lmstudioRunning) {
+      lmstudioQueue.push(launch);
+    } else {
+      launch();
+    }
+  });
+
+  return { entry };
+}
+
+function startCoopTask(args) {
+  const settings = loadSettings();
+  if (!settings.enabled) {
+    return {
+      error:
+        "Deepseek Co-Op delegation is currently PAUSED via the toggle switch in the Deepseek Co-Op panel. Handle this task directly in Antigravity without calling DSH or LM Studio, or ask the user to re-enable Co-Op.",
+    };
+  }
+  const { task, workspaceDir } = args || {};
+  if (typeof task !== "string" || !task.trim()) {
+    return { error: "Error: 'task' must be a non-empty string." };
+  }
+  if (typeof workspaceDir !== "string" || !workspaceDir.trim()) {
+    return { error: "Error: 'workspaceDir' must be a non-empty path." };
+  }
+  try {
+    const stat = fs.statSync(workspaceDir);
+    if (!stat.isDirectory()) {
+      return { error: `Error: '${workspaceDir}' is not a directory.` };
+    }
+  } catch (err) {
+    return { error: `Error accessing workspaceDir '${workspaceDir}': ${err.message}` };
+  }
+
+  let activeBackend = settings.backend;
+  if (args.backend !== undefined) {
+    const requested = normalizeBackend(typeof args.backend === "string" ? args.backend.trim() : "");
+    if (!requested) {
+      return { error: "Error: 'backend' must be 'deepseek' or 'lmstudio'." };
+    }
+    activeBackend = requested;
+  }
+
+  if (activeBackend === "lmstudio") {
+    return startLmStudioTask(args, settings);
+  }
+  return startDshProcess(args, settings);
+}
+
 function cancelTaskById(taskId) {
   const entry = tasks.get(taskId);
   if (!entry) return { found: false, message: `Task '${taskId}' not found.` };
-  if (entry.status !== "running" || !entry.child) {
+
+  if (entry.status === "queued") {
+    entry.status = "cancelled";
+    if (typeof entry.queuedFinish === "function") {
+      entry.queuedFinish();
+    }
+    return { found: true, message: `Cancelled queued task '${taskId}'.` };
+  }
+
+  if (entry.status !== "running") {
+    return { found: true, message: `Task '${taskId}' is already ${entry.status}.` };
+  }
+
+  if (entry.backend === "lmstudio") {
+    entry.cancelReason = "cancelled";
+    entry.status = "cancelled";
+    try {
+      entry.abortController?.abort(new Error("Cancelled by user"));
+    } catch {
+      // ignore
+    }
+    return { found: true, message: `Cancelled LM Studio task '${taskId}'.` };
+  }
+
+  if (!entry.child) {
     return { found: true, message: `Task '${taskId}' is already ${entry.status}.` };
   }
   entry.status = "cancelled";
@@ -355,7 +654,8 @@ function formatCompletedEntry(entry) {
   if (entry.stderr.trim()) parts.push(`[stderr]\n${entry.stderr.trim()}`);
   const output = parts.join("\n\n") || `(exit code ${entry.exitCode}, no output)`;
   const isError = entry.status !== "completed";
-  const prefix = isError ? `DSH task ${entry.id} ${entry.status} (exit code ${entry.exitCode})\n\n` : "";
+  const label = entry.backend === "lmstudio" ? "LM Studio" : "DSH";
+  const prefix = isError ? `${label} task ${entry.id} ${entry.status} (exit code ${entry.exitCode})\n\n` : "";
   return {
     isError,
     content: [{ type: "text", text: prefix + output }],
@@ -367,15 +667,33 @@ const TOOLS = [
   {
     name: "run_dsh_task",
     description:
-      "Run a coding or implementation task synchronously using DeepSeek Harness (dsh headless) inside a workspace directory. Uses the configured Executor model from Deepseek Co-Op settings (default: deepseek-flash) unless overridden via 'model'.",
+      "Run a coding, test, or generation task synchronously using the configured Co-Op Subagent backend (DeepSeek Harness `dsh` or local LM Studio). Override `backend` per call to route explicitly between 'deepseek' and 'lmstudio'.",
     inputSchema: {
       type: "object",
       properties: {
-        task: { type: "string", description: "Task prompt or step-doc instruction for DSH." },
+        task: { type: "string", description: "Task prompt or step-doc instruction for the Executor." },
         workspaceDir: { type: "string", description: "Absolute path to the target project workspace directory." },
-        model: { type: "string", description: "Optional DeepSeek model ID override (e.g. deepseek-flash, deepseek-reasoner)." },
-        sessionId: { type: "string", description: "Optional DSH session ID to resume a previous session." },
-        jsonEvents: { type: "boolean", description: "Optional. Pass --json to dsh headless." },
+        backend: {
+          type: "string",
+          enum: ["deepseek", "lmstudio"],
+          description: "Optional backend override ('deepseek' or 'lmstudio'). Defaults to panel setting.",
+        },
+        model: {
+          type: "string",
+          description:
+            "Optional model ID override (e.g. deepseek-flash, deepseek-reasoner, or an LM Studio loaded model ID).",
+        },
+        mode: {
+          type: "string",
+          enum: ["agent", "chat"],
+          description: "LM Studio only: 'agent' (workspace file/command tools) or 'chat' (pure text/code generation).",
+        },
+        maxTurns: {
+          type: "number",
+          description: "LM Studio agent mode only: max tool-calling turns (1..30, default from settings).",
+        },
+        sessionId: { type: "string", description: "DeepSeek DSH only: optional session ID to resume." },
+        jsonEvents: { type: "boolean", description: "DeepSeek DSH only: pass --json to dsh headless." },
       },
       required: ["task", "workspaceDir"],
     },
@@ -383,15 +701,29 @@ const TOOLS = [
   {
     name: "dispatch_dsh_task",
     description:
-      "Start a DeepSeek Harness (dsh headless) task asynchronously in the background and immediately return a taskId. Use for longer coding steps to avoid MCP timeouts, then poll with get_dsh_task_status.",
+      "Start a DeepSeek Harness or local LM Studio subagent task asynchronously in the background and immediately return a taskId. Poll with get_dsh_task_status and monitor in the Co-Op panel.",
     inputSchema: {
       type: "object",
       properties: {
-        task: { type: "string", description: "Task prompt or step-doc instruction for DSH." },
+        task: { type: "string", description: "Task prompt or step-doc instruction for the Executor." },
         workspaceDir: { type: "string", description: "Absolute path to the target project workspace directory." },
-        model: { type: "string", description: "Optional DeepSeek model ID override." },
-        sessionId: { type: "string", description: "Optional DSH session ID to resume." },
-        jsonEvents: { type: "boolean", description: "Optional. Pass --json to dsh headless." },
+        backend: {
+          type: "string",
+          enum: ["deepseek", "lmstudio"],
+          description: "Optional backend override ('deepseek' or 'lmstudio'). Defaults to panel setting.",
+        },
+        model: { type: "string", description: "Optional model ID override." },
+        mode: {
+          type: "string",
+          enum: ["agent", "chat"],
+          description: "LM Studio only: 'agent' (workspace tools) or 'chat' (pure streaming generation).",
+        },
+        maxTurns: {
+          type: "number",
+          description: "LM Studio agent mode only: max tool-calling turns (1..30).",
+        },
+        sessionId: { type: "string", description: "DeepSeek DSH only: optional session ID to resume." },
+        jsonEvents: { type: "boolean", description: "DeepSeek DSH only: pass --json to dsh headless." },
       },
       required: ["task", "workspaceDir"],
     },
@@ -399,7 +731,7 @@ const TOOLS = [
   {
     name: "get_dsh_task_status",
     description:
-      "Check the status and output of an async DSH task by taskId, or list all recent DSH tasks if taskId is omitted.",
+      "Check the status and output of an async DeepSeek (`dsh-*`) or LM Studio (`lms-*`) task by taskId, or list all recent Co-Op tasks if taskId is omitted.",
     inputSchema: {
       type: "object",
       properties: {
@@ -409,7 +741,7 @@ const TOOLS = [
   },
   {
     name: "cancel_dsh_task",
-    description: "Cancel a currently running background DSH task by taskId.",
+    description: "Cancel a queued or currently running background DeepSeek (`dsh-*`) or LM Studio (`lms-*`) task by taskId.",
     inputSchema: {
       type: "object",
       properties: {
@@ -419,10 +751,28 @@ const TOOLS = [
     },
   },
   {
+    name: "list_lmstudio_models",
+    description:
+      "Check LM Studio server connectivity (auto-starting the local server via `lms server start` if offline and enabled) and list loaded models.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        baseUrl: {
+          type: "string",
+          description: "Optional LM Studio base URL override (defaults to configured URL, e.g. http://127.0.0.1:1234/v1).",
+        },
+        autoStart: {
+          type: "boolean",
+          description: "Optional override to auto-start localhost LM Studio server if offline (defaults to panel setting).",
+        },
+      },
+    },
+  },
+  {
     name: "open_coop_settings",
     title: "Deepseek Co-Op",
     description:
-      "Open the Deepseek Co-Op Orchestrator settings and task dashboard UI to select the DeepSeek Executor model, configure DSH_HOME/DSH_BIN, and monitor DSH tasks.",
+      "Open the Deepseek Co-Op Orchestrator settings and task dashboard UI to switch between DeepSeek Harness and local LM Studio backends, select models, and monitor tasks.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -439,22 +789,43 @@ const TOOLS = [
   },
   {
     name: "app_get_state",
-    description: "App-only: fetch current Deepseek Co-Op settings and recent task list.",
+    description: "App-only: fetch current Co-Op settings and recent task list.",
     inputSchema: { type: "object", properties: {} },
     _meta: { ui: { visibility: ["app"] } },
   },
   {
-    name: "app_save_settings",
-    description: "App-only: save Deepseek Co-Op Executor model and runtime settings.",
+    name: "app_list_lmstudio_models",
+    description: "App-only: fetch loaded models from the configured LM Studio server (auto-starting if enabled).",
     inputSchema: {
       type: "object",
       properties: {
+        baseUrl: { type: "string" },
+        autoStart: { type: "boolean" },
+      },
+    },
+    _meta: { ui: { visibility: ["app"] } },
+  },
+  {
+    name: "app_save_settings",
+    description: "App-only: save Co-Op Executor backend, model, and runtime settings.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        backend: { type: "string", enum: ["deepseek", "lmstudio"] },
         model: { type: "string" },
         provider: { type: "string" },
         timeoutSeconds: { type: "number" },
         dshHome: { type: "string" },
         dshBin: { type: "string" },
         apiKey: { type: "string" },
+        lmstudioBaseUrl: { type: "string" },
+        lmstudioModel: { type: "string" },
+        lmstudioMode: { type: "string", enum: ["agent", "chat"] },
+        lmstudioMaxTurns: { type: "number" },
+        lmstudioSerialQueue: { type: "boolean" },
+        lmstudioAutoStart: { type: "boolean" },
+        lmstudioApiKey: { type: "string" },
+        clearLmstudioApiKey: { type: "boolean" },
         language: { type: "string" },
         enabled: { type: "boolean" },
       },
@@ -476,7 +847,7 @@ const TOOLS = [
   },
   {
     name: "app_cancel_task",
-    description: "App-only: cancel a running DSH task from the UI.",
+    description: "App-only: cancel a queued or running task from the UI.",
     inputSchema: {
       type: "object",
       properties: {
@@ -521,7 +892,7 @@ rl.on("line", async (line) => {
       sendResult(id, {
         protocolVersion: params?.protocolVersion || "2024-11-05",
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: "dsh-mcp-server", version: "0.1.5" },
+        serverInfo: { name: "dsh-mcp-server", version: "0.2.0" },
       });
     } else if (method === "ping") {
       sendResult(id, {});
@@ -558,7 +929,7 @@ rl.on("line", async (line) => {
       const args = params?.arguments ?? {};
 
       if (name === "run_dsh_task") {
-        const started = startDshProcess(args);
+        const started = startCoopTask(args);
         if (started.error) {
           sendResult(id, { isError: true, content: [{ type: "text", text: started.error }] });
           return;
@@ -566,17 +937,18 @@ rl.on("line", async (line) => {
         const done = await started.entry.donePromise;
         sendResult(id, formatCompletedEntry(done));
       } else if (name === "dispatch_dsh_task") {
-        const started = startDshProcess(args);
+        const started = startCoopTask(args);
         if (started.error) {
           sendResult(id, { isError: true, content: [{ type: "text", text: started.error }] });
           return;
         }
         const summary = serializeTask(started.entry);
+        const label = summary.backend === "lmstudio" ? "LM Studio" : "DSH";
         sendResult(id, {
           content: [
             {
               type: "text",
-              text: `Dispatched DSH task ${summary.id} (model: ${summary.model}) in ${summary.workspaceDir}. Poll with get_dsh_task_status.`,
+              text: `Dispatched ${label} task ${summary.id} (status: ${summary.status}, model: ${summary.model}) in ${summary.workspaceDir}. Poll with get_dsh_task_status.`,
             },
           ],
           structuredContent: summary,
@@ -609,13 +981,40 @@ rl.on("line", async (line) => {
           isError: !res.found,
           content: [{ type: "text", text: res.message }],
         });
+      } else if (name === "list_lmstudio_models" || name === "app_list_lmstudio_models") {
+        const settings = loadSettings();
+        const targetUrl =
+          typeof args.baseUrl === "string" && args.baseUrl.trim() ? args.baseUrl.trim() : settings.lmstudioBaseUrl;
+        const shouldAutoStart =
+          typeof args.autoStart === "boolean" ? args.autoStart : settings.lmstudioAutoStart !== false;
+        const result = await ensureLmStudioServer({
+          baseUrl: targetUrl,
+          apiKey: getLmStudioApiKey(),
+          autoStart: shouldAutoStart,
+        });
+        const startedTag = result.autoStarted ? " (auto-started)" : "";
+        const text = result.ok
+          ? result.models.length
+            ? `LM Studio (${result.baseUrl})${startedTag} loaded models:\n${result.models.map((m) => `- ${m.id}`).join("\n")}`
+            : `LM Studio (${result.baseUrl})${startedTag} is reachable, but no models are currently loaded.`
+          : `Failed to reach LM Studio (${result.baseUrl}): ${result.error}`;
+        sendResult(id, {
+          isError: name === "list_lmstudio_models" ? !result.ok : false,
+          content: [{ type: "text", text }],
+          structuredContent: result,
+        });
       } else if (name === "open_coop_settings" || name === "app_get_state") {
         const state = getAppState();
+        const s = state.settings;
+        const activeDesc =
+          s.backend === "lmstudio"
+            ? `LM Studio (${s.lmstudioModel || "auto"}, ${s.lmstudioMode})`
+            : `DeepSeek (${s.model}, ${s.provider})`;
         sendResult(id, {
           content: [
             {
               type: "text",
-              text: `Deepseek Co-Op [${state.settings.enabled ? "ON" : "PAUSED"}] Executor model: ${state.settings.model} (${state.settings.provider}). Recent tasks: ${state.tasks.length}.`,
+              text: `Deepseek Co-Op [${s.enabled ? "ON" : "PAUSED"}] Active backend: ${activeDesc}. Recent tasks: ${state.tasks.length}.`,
             },
           ],
           structuredContent: state,
@@ -625,9 +1024,21 @@ rl.on("line", async (line) => {
         if (typeof args.apiKey === "string" && args.apiKey.trim()) {
           writeDotEnvApiKey(updated.dshHome, args.apiKey);
         }
+        if (args.clearLmstudioApiKey) {
+          writeLmStudioApiKey("");
+        } else if (typeof args.lmstudioApiKey === "string" && args.lmstudioApiKey.trim()) {
+          writeLmStudioApiKey(args.lmstudioApiKey);
+        }
         const state = getAppState();
+        const summaryModel =
+          updated.backend === "lmstudio" ? updated.lmstudioModel || "auto" : updated.model;
         sendResult(id, {
-          content: [{ type: "text", text: `Saved settings. Executor model: ${updated.model}` }],
+          content: [
+            {
+              type: "text",
+              text: `Saved settings. Active backend: ${updated.backend} (${summaryModel})`,
+            },
+          ],
           structuredContent: state,
         });
       } else if (name === "app_save_api_key") {

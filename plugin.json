@@ -1,12 +1,13 @@
 {
   "name": "deepseek-co-op",
   "displayName": "Deepseek Co-Op",
-  "description": "Orchestrator-style Gemini (Planner & Reviewer) + DeepSeek Harness (Executor) plugin with always-on routing rules, async DSH MCP tools, dynamic model selection, and a built-in settings dashboard.",
-  "version": "0.1.5",
+  "description": "Orchestrator-style Gemini (Planner & Reviewer) + Dual-Backend Executor plugin supporting DeepSeek Harness (dsh) and local LM Studio models as peer Subagents with always-on routing rules, async MCP tools, and a unified settings & task monitor dashboard.",
+  "version": "0.2.0",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Open the Deepseek Co-Op settings dashboard to choose the DeepSeek Executor model.",
-    "Plan this feature step by step under docs/dsh-plan/, dispatch coding to DeepSeek, and review the diff.",
-    "Check the status of all running DeepSeek tasks and verify the completed changes."
+    "Open the Deepseek Co-Op settings dashboard to switch between DeepSeek and local LM Studio models.",
+    "Plan this feature step by step under docs/dsh-plan/, dispatch coding to DeepSeek or LM Studio, and review the diff.",
+    "List loaded LM Studio models and run a local subagent task to generate unit tests.",
+    "Check the status of all running DeepSeek and LM Studio tasks and verify the completed changes."
   ]
 }

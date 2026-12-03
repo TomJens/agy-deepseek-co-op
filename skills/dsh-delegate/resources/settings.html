@@ -26,6 +26,8 @@
       --status-ok-bg: rgba(19, 115, 51, 0.1);
       --status-run: #2563eb;
       --status-run-bg: rgba(37, 99, 235, 0.1);
+      --status-queue: #d97706;
+      --status-queue-bg: rgba(217, 119, 6, 0.12);
       --status-err: var(--color-text-danger, #c5221f);
       --status-err-bg: rgba(197, 34, 31, 0.1);
 
@@ -65,6 +67,8 @@
         --status-ok-bg: rgba(74, 222, 128, 0.14);
         --status-run: #60a5fa;
         --status-run-bg: rgba(96, 165, 250, 0.16);
+        --status-queue: #fbbf24;
+        --status-queue-bg: rgba(251, 191, 36, 0.16);
         --status-err: #f87171;
         --status-err-bg: rgba(248, 113, 113, 0.14);
       }
@@ -91,6 +95,8 @@
       --status-ok-bg: rgba(74, 222, 128, 0.14);
       --status-run: #60a5fa;
       --status-run-bg: rgba(96, 165, 250, 0.16);
+      --status-queue: #fbbf24;
+      --status-queue-bg: rgba(251, 191, 36, 0.16);
       --status-err: #f87171;
       --status-err-bg: rgba(248, 113, 113, 0.14);
     }
@@ -405,6 +411,10 @@
       gap: 2px;
     }
 
+    .segmented.segmented-two {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     .segmented input {
       position: absolute;
       opacity: 0;
@@ -458,7 +468,8 @@
 
     input[type="text"],
     input[type="password"],
-    input[type="number"] {
+    input[type="number"],
+    select {
       width: 100%;
       padding: 8px 10px;
       border-radius: var(--radius-sm);
@@ -472,7 +483,8 @@
     }
 
     input[type="text"].is-code,
-    input[type="password"].is-code {
+    input[type="password"].is-code,
+    select.is-code {
       font-family: var(--font-code);
       font-size: var(--text-sm);
     }
@@ -483,16 +495,107 @@
 
     input[type="text"]:hover,
     input[type="password"]:hover,
-    input[type="number"]:hover {
+    input[type="number"]:hover,
+    select:hover {
       border-color: var(--border-strong);
     }
 
     input[type="text"]:focus,
     input[type="password"]:focus,
-    input[type="number"]:focus {
+    input[type="number"]:focus,
+    select:focus {
       outline: none;
       border-color: var(--accent);
       box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .btn-secondary {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border-radius: var(--radius-sm);
+      padding: 5px 10px;
+      font-family: var(--font-ui);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background: var(--bg-subtle);
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .check-row input[type="checkbox"] {
+      margin-top: 2px;
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .check-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .check-title {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .backend-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-family: var(--font-code);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .backend-badge.deepseek {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .backend-badge.lmstudio {
+      color: var(--status-ok);
+      background: var(--status-ok-bg);
+    }
+
+    .backend-panel[hidden] {
+      display: none;
+    }
+
+    .backend-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
 
     .field-head {
@@ -555,10 +658,11 @@
     .status-line {
       font-size: var(--text-sm);
       color: var(--text-secondary);
+      flex: 1;
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.45;
     }
 
     .status-line.ok {
@@ -588,6 +692,7 @@
       font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
+      flex-shrink: 0;
       transition: background-color 160ms var(--ease-out), transform 140ms var(--ease-out), opacity 160ms var(--ease-out);
     }
 
@@ -719,6 +824,14 @@
 
     .state-cell.running .state-dot {
       background: var(--status-run);
+    }
+
+    .state-cell.queued {
+      color: var(--status-queue);
+    }
+
+    .state-cell.queued .state-dot {
+      background: var(--status-queue);
     }
 
     .state-cell.completed {
@@ -918,7 +1031,7 @@
           <circle cx="73" cy="81" r="2.8" fill="#FFFFFF" />
         </svg>
         <h1 class="brand-title">Deepseek Co-Op</h1>
-        <span class="brand-version">0.1.5</span>
+        <span class="brand-version">0.2.0</span>
       </div>
 
       <div class="masthead-right">
@@ -953,78 +1066,171 @@
         <span class="section-meta" data-i18n="runtimePatch">Runtime patch</span>
       </div>
       <p class="section-desc" data-i18n="configDesc">
-        Choose the DeepSeek model and isolated runtime paths used whenever Antigravity delegates coding steps to DSH.
+        Choose the active Subagent backend (DeepSeek Harness or local LM Studio), model, and runtime limits for delegated coding tasks.
       </p>
 
       <div class="field-group">
         <div class="field">
-          <span class="field-label" data-i18n="modelPreset">Model preset</span>
-          <div class="segmented" role="radiogroup" aria-label="Executor model preset">
-            <input type="radio" name="modelPreset" id="presetFlash" value="deepseek-flash" checked />
-            <label for="presetFlash">V4.1 Flash</label>
-            <input type="radio" name="modelPreset" id="presetChat" value="deepseek-chat" />
-            <label for="presetChat">Chat</label>
-            <input type="radio" name="modelPreset" id="presetReasoner" value="deepseek-reasoner" />
-            <label for="presetReasoner">Reasoner</label>
-            <input type="radio" name="modelPreset" id="presetCustom" value="__custom__" />
-            <label for="presetCustom" data-i18n="presetCustom">Custom</label>
+          <span class="field-label" data-i18n="backendLabel">Executor backend</span>
+          <div class="segmented segmented-two" role="radiogroup" aria-label="Executor backend">
+            <input type="radio" name="backendSelect" id="backendDeepseek" value="deepseek" checked />
+            <label for="backendDeepseek" data-i18n="backendDeepseek">DeepSeek (DSH)</label>
+            <input type="radio" name="backendSelect" id="backendLmstudio" value="lmstudio" />
+            <label for="backendLmstudio" data-i18n="backendLmstudio">LM Studio (Local)</label>
           </div>
         </div>
 
-        <div class="field-grid">
-          <label class="field">
-            <span class="field-label" data-i18n="modelIdLabel">Model ID</span>
-            <input id="modelId" class="is-code" type="text" placeholder="deepseek-flash" autocomplete="off" />
-          </label>
-          <label class="field">
-            <span class="field-label" data-i18n="providerLabel">Provider route</span>
-            <input id="provider" class="is-code" type="text" placeholder="deepseek-official" autocomplete="off" />
-          </label>
-        </div>
-
-        <div class="divider"></div>
-
-        <div class="field-grid">
-          <label class="field">
-            <span class="field-label" data-i18n="timeoutLabel">Timeout (seconds)</span>
-            <input id="timeoutSeconds" type="number" min="30" max="1800" step="30" />
-          </label>
-          <label class="field">
-            <span class="field-label" data-i18n="dshBinLabel">DSH executable path</span>
-            <input id="dshBin" class="is-code" type="text" placeholder="dsh" autocomplete="off" />
-          </label>
-        </div>
-
-        <label class="field">
-          <span class="field-label" data-i18n="dshHomeLabel">Isolated DSH home directory</span>
-          <input id="dshHome" class="is-code" type="text" placeholder="~/.dsh-headless" autocomplete="off" />
-        </label>
-
-        <div class="divider"></div>
-
-        <div class="field">
-          <div class="field-head">
-            <label class="field-label" for="apiKeyInput" data-i18n="apiKeyLabel">DeepSeek API key</label>
-            <div class="key-meta">
-              <span id="apiKeyStatus" class="key-status">
-                <span class="state-dot"></span>
-                <span>Not configured</span>
-              </span>
-              <button id="clearApiKeyBtn" class="btn-text danger" type="button" data-i18n="clearBtn" hidden>Clear</button>
+        <div id="deepseekSection" class="backend-panel">
+          <div class="field">
+            <span class="field-label" data-i18n="modelPreset">Model preset</span>
+            <div class="segmented" role="radiogroup" aria-label="Executor model preset">
+              <input type="radio" name="modelPreset" id="presetFlash" value="deepseek-flash" checked />
+              <label for="presetFlash">V4.1 Flash</label>
+              <input type="radio" name="modelPreset" id="presetChat" value="deepseek-chat" />
+              <label for="presetChat">Chat</label>
+              <input type="radio" name="modelPreset" id="presetReasoner" value="deepseek-reasoner" />
+              <label for="presetReasoner">Reasoner</label>
+              <input type="radio" name="modelPreset" id="presetCustom" value="__custom__" />
+              <label for="presetCustom" data-i18n="presetCustom">Custom</label>
             </div>
           </div>
-          <input
-            id="apiKeyInput"
-            class="is-code"
-            type="password"
-            placeholder="Paste sk-... to configure automatically"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <p class="field-note" data-i18n="apiKeyNote">
-            Automatically writes DEEPSEEK_API_KEY into the isolated DSH home .env file and clears this box after saving.
-          </p>
+
+          <div class="field-grid">
+            <label class="field">
+              <span class="field-label" data-i18n="modelIdLabel">Model ID</span>
+              <input id="modelId" class="is-code" type="text" placeholder="deepseek-flash" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span class="field-label" data-i18n="providerLabel">Provider route</span>
+              <input id="provider" class="is-code" type="text" placeholder="deepseek-official" autocomplete="off" />
+            </label>
+          </div>
+
+          <div class="field-grid">
+            <label class="field">
+              <span class="field-label" data-i18n="dshBinLabel">DSH executable path</span>
+              <input id="dshBin" class="is-code" type="text" placeholder="dsh" autocomplete="off" />
+            </label>
+            <label class="field">
+              <span class="field-label" data-i18n="dshHomeLabel">Isolated DSH home directory</span>
+              <input id="dshHome" class="is-code" type="text" placeholder="~/.dsh-headless" autocomplete="off" />
+            </label>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="field">
+            <div class="field-head">
+              <label class="field-label" for="apiKeyInput" data-i18n="apiKeyLabel">DeepSeek API key</label>
+              <div class="key-meta">
+                <span id="apiKeyStatus" class="key-status">
+                  <span class="state-dot"></span>
+                  <span>Not configured</span>
+                </span>
+                <button id="clearApiKeyBtn" class="btn-text danger" type="button" data-i18n="clearBtn" hidden>Clear</button>
+              </div>
+            </div>
+            <input
+              id="apiKeyInput"
+              class="is-code"
+              type="password"
+              placeholder="Paste sk-... to configure automatically"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <p class="field-note" data-i18n="apiKeyNote">
+              Automatically writes DEEPSEEK_API_KEY into the isolated DSH home .env file and clears this box after saving.
+            </p>
+          </div>
         </div>
+
+        <div id="lmstudioSection" class="backend-panel" hidden>
+          <div class="field">
+            <div class="field-head">
+              <label class="field-label" for="lmstudioBaseUrl" data-i18n="lmsBaseUrlLabel">LM Studio API Base URL</label>
+              <div class="key-meta">
+                <span id="lmsConnStatus" class="key-status">
+                  <span class="state-dot"></span>
+                  <span>Not checked</span>
+                </span>
+                <button id="fetchLmsModelsBtn" class="btn-secondary" type="button" data-i18n="detectModelsBtn">
+                  Detect models
+                </button>
+              </div>
+            </div>
+            <input
+              id="lmstudioBaseUrl"
+              class="is-code"
+              type="text"
+              placeholder="http://127.0.0.1:1234/v1"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+
+          <div class="field-grid">
+            <label class="field">
+              <span class="field-label" data-i18n="lmsPickerLabel">Loaded model picker</span>
+              <select id="lmstudioModelSelect" class="is-code">
+                <option value="">Auto (first loaded model)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label" data-i18n="lmsModelIdLabel">LM Studio Model ID</span>
+              <input
+                id="lmstudioModel"
+                class="is-code"
+                type="text"
+                placeholder="Auto (first loaded model)"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </label>
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <span class="field-label" data-i18n="lmsModeLabel">Execution mode</span>
+              <div class="segmented segmented-two" role="radiogroup" aria-label="LM Studio execution mode">
+                <input type="radio" name="lmstudioMode" id="lmsModeAgent" value="agent" checked />
+                <label for="lmsModeAgent" data-i18n="lmsModeAgent">Agent (Tools)</label>
+                <input type="radio" name="lmstudioMode" id="lmsModeChat" value="chat" />
+                <label for="lmsModeChat" data-i18n="lmsModeChat">Chat (Text)</label>
+              </div>
+            </div>
+            <label class="field">
+              <span class="field-label" data-i18n="lmsMaxTurnsLabel">Max tool turns</span>
+              <input id="lmstudioMaxTurns" type="number" min="1" max="30" step="1" value="10" />
+            </label>
+          </div>
+
+          <label class="check-row" for="lmstudioSerialQueue">
+            <input id="lmstudioSerialQueue" type="checkbox" checked />
+            <span class="check-copy">
+              <span class="check-title" data-i18n="lmsSerialLabel">Single-GPU serial queue</span>
+              <span class="field-note" data-i18n="lmsSerialNote">
+                Runs local LM Studio tasks one at a time to protect 16GB VRAM from OOM crashes.
+              </span>
+            </span>
+          </label>
+
+          <label class="check-row" for="lmstudioAutoStart">
+            <input id="lmstudioAutoStart" type="checkbox" checked />
+            <span class="check-copy">
+              <span class="check-title" data-i18n="lmsAutoStartLabel">Auto-start local server (via lms)</span>
+              <span class="field-note" data-i18n="lmsAutoStartNote">
+                Automatically runs lms server start when localhost LM Studio is offline.
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <div class="divider"></div>
+
+        <label class="field">
+          <span class="field-label" data-i18n="timeoutLabel">Timeout (seconds)</span>
+          <input id="timeoutSeconds" type="number" min="30" max="1800" step="30" />
+        </label>
       </div>
 
       <div class="actions-bar">
@@ -1081,7 +1287,33 @@
         plannerRole: "Planner",
         configHeading: "Executor configuration",
         runtimePatch: "Runtime patch",
-        configDesc: "Choose the DeepSeek model and isolated runtime paths used whenever Antigravity delegates coding steps to DSH.",
+        configDesc: "Choose the active Subagent backend (DeepSeek Harness or local LM Studio), model, and runtime limits for delegated coding tasks.",
+        backendLabel: "Executor backend",
+        backendDeepseek: "DeepSeek (DSH)",
+        backendLmstudio: "LM Studio (Local)",
+        lmsBaseUrlLabel: "LM Studio API Base URL",
+        detectModelsBtn: "Detect models",
+        lmsDetecting: "Detecting...",
+        lmsNotChecked: "Not checked",
+        lmsOffline: "Offline",
+        lmsConnectedCount: (n) => (n ? `Connected · ${n} model${n === 1 ? "" : "s"}` : "Connected · 0 loaded"),
+        lmsAutoModelOption: "Auto (first loaded model)",
+        lmsPickerLabel: "Loaded model picker",
+        lmsModelIdLabel: "LM Studio Model ID",
+        lmsModeLabel: "Execution mode",
+        lmsModeAgent: "Agent (Tools)",
+        lmsModeChat: "Chat (Text)",
+        lmsMaxTurnsLabel: "Max tool turns",
+        lmsSerialLabel: "Single-GPU serial queue",
+        lmsSerialNote: "Runs local LM Studio tasks one at a time to protect 16GB VRAM from OOM crashes.",
+        lmsAutoStartLabel: "Auto-start local server (via lms)",
+        lmsAutoStartNote: "Automatically runs lms server start when localhost LM Studio is offline.",
+        lmsDetectOk: (n) => (n ? `Detected ${n} loaded LM Studio model${n === 1 ? "" : "s"}` : "LM Studio reachable, but no models are loaded"),
+        lmsAutoStartOk: (n) => (n ? `Auto-started LM Studio & detected ${n} model${n === 1 ? "" : "s"}` : "Auto-started LM Studio (0 models loaded)"),
+        lmsDetectErr: "LM Studio check failed: ",
+        lmsPortBlockedHint: "Port blocked by OS (EACCES); try another port like http://127.0.0.1:12340/v1 — ",
+        badgeDsh: "DSH",
+        badgeLms: "LM Studio",
         modelPreset: "Model preset",
         presetCustom: "Custom",
         modelIdLabel: "Model ID",
@@ -1098,14 +1330,14 @@
         apiKeyConfigured: "Configured",
         apiKeyEnvSuffix: " (env)",
         saveBtn: "Save configuration",
-        footnote: "Saved to the local MCP server and applied via a runtime --patch overlay on every headless invocation. Press Ctrl+S to save.",
+        footnote: "Saved to the local MCP server and applied immediately to new DeepSeek or LM Studio subagent tasks. Press Ctrl+S to save.",
         tasksHeading: "Task monitor",
         filterAll: "All",
-        filterRunning: "Running",
+        filterRunning: "Active",
         filterDone: "Finished",
         refreshBtn: "Refresh",
         emptyTitle: "No delegated tasks yet",
-        emptyCopy: "Tasks dispatched from Antigravity via run_dsh_task or dispatch_dsh_task appear here with live status and output logs.",
+        emptyCopy: "Tasks dispatched from Antigravity to DeepSeek or LM Studio via run_dsh_task or dispatch_dsh_task appear here with live status and logs.",
         emptyMatchTitle: "No matching tasks",
         emptyMatchCopy: "Switch the filter above to inspect tasks in other states.",
         statusReady: "Ready",
@@ -1123,8 +1355,8 @@
         statusKeyClearedPreview: "API key cleared",
         coopOn: "Active",
         coopOff: "Paused",
-        statusCoopOn: "DeepSeek delegation enabled",
-        statusCoopOff: "DeepSeek delegation paused",
+        statusCoopOn: "Co-Op delegation enabled",
+        statusCoopOff: "Co-Op delegation paused",
         errToggle: "Toggle failed: ",
         errLoad: "Load failed: ",
         errSave: "Save failed: ",
@@ -1137,6 +1369,7 @@
         viewErrorOutput: "View error output",
         noPromptPreview: "(No prompt preview)",
         stateRunning: "Running",
+        stateQueued: "Queued",
         stateCompleted: "Completed",
         stateFailed: "Failed",
         stateCancelled: "Cancelled",
@@ -1150,7 +1383,33 @@
         plannerRole: "规划器",
         configHeading: "执行器配置",
         runtimePatch: "运行期补丁",
-        configDesc: "配置 Antigravity 将编码步骤委派给 DSH 时使用的 DeepSeek 模型与隔离运行路径。",
+        configDesc: "配置 Antigravity 委派任务时默认使用的 Subagent 后端（DeepSeek Harness 或本地 LM Studio）、模型与运行参数。",
+        backendLabel: "执行器后端",
+        backendDeepseek: "DeepSeek (DSH)",
+        backendLmstudio: "LM Studio (本地)",
+        lmsBaseUrlLabel: "LM Studio API 地址",
+        detectModelsBtn: "检测模型",
+        lmsDetecting: "检测中...",
+        lmsNotChecked: "未检测",
+        lmsOffline: "未连接",
+        lmsConnectedCount: (n) => (n ? `已连接 · ${n} 个模型` : "已连接 · 0 个已加载"),
+        lmsAutoModelOption: "自动（首个已加载模型）",
+        lmsPickerLabel: "已加载模型列表",
+        lmsModelIdLabel: "LM Studio 模型 ID",
+        lmsModeLabel: "执行模式",
+        lmsModeAgent: "Agent（读写工具）",
+        lmsModeChat: "Chat（纯文本）",
+        lmsMaxTurnsLabel: "最大工具轮次",
+        lmsSerialLabel: "单卡串行队列",
+        lmsSerialNote: "本地 LM Studio 任务按顺序逐个执行，防止 16GB 显存并发爆显存。",
+        lmsAutoStartLabel: "自动启动本地服务器（via lms）",
+        lmsAutoStartNote: "检测到本机 LM Studio 服务未启动时，自动执行 lms server start 拉起服务。",
+        lmsDetectOk: (n) => (n ? `已检测到 ${n} 个已加载模型` : "LM Studio 可连接，但当前未加载任何模型"),
+        lmsAutoStartOk: (n) => (n ? `已自动启动 LM Studio 并检测到 ${n} 个模型` : "已自动启动 LM Studio（当前未加载模型）"),
+        lmsDetectErr: "LM Studio 检测失败：",
+        lmsPortBlockedHint: "端口被系统保留（EACCES），请改用其他端口如 http://127.0.0.1:12340/v1 — ",
+        badgeDsh: "DSH",
+        badgeLms: "LM Studio",
         modelPreset: "模型预设",
         presetCustom: "自定义",
         modelIdLabel: "模型 ID",
@@ -1167,14 +1426,14 @@
         apiKeyConfigured: "已配置",
         apiKeyEnvSuffix: " (环境变量)",
         saveBtn: "保存配置",
-        footnote: "配置保存在本地 MCP 服务中，每次无头调用均通过运行期 --patch 叠加层生效。按 Ctrl+S 快捷保存。",
+        footnote: "配置保存在本地 MCP 服务中，对后续 DeepSeek 或 LM Studio 子代理调用立即生效。按 Ctrl+S 快捷保存。",
         tasksHeading: "任务监控",
         filterAll: "全部",
-        filterRunning: "运行中",
+        filterRunning: "进行中",
         filterDone: "已结束",
         refreshBtn: "刷新",
         emptyTitle: "暂无委派任务",
-        emptyCopy: "通过 run_dsh_task 或 dispatch_dsh_task 委派的任务会在此实时显示状态与输出日志。",
+        emptyCopy: "通过 run_dsh_task 或 dispatch_dsh_task 委派给 DeepSeek 或 LM Studio 的任务会在此实时显示状态与日志。",
         emptyMatchTitle: "暂无匹配任务",
         emptyMatchCopy: "切换上方筛选条件以查看其他状态的任务。",
         statusReady: "就绪",
@@ -1192,8 +1451,8 @@
         statusKeyClearedPreview: "API 密钥已清除",
         coopOn: "已开启",
         coopOff: "已暂停",
-        statusCoopOn: "已开启 DeepSeek 委派",
-        statusCoopOff: "已关闭 DeepSeek 委派",
+        statusCoopOn: "已开启 Co-Op 委派",
+        statusCoopOff: "已关闭 Co-Op 委派",
         errToggle: "切换失败：",
         errLoad: "加载失败：",
         errSave: "保存失败：",
@@ -1206,6 +1465,7 @@
         viewErrorOutput: "查看错误输出",
         noPromptPreview: "（无任务摘要）",
         stateRunning: "运行中",
+        stateQueued: "排队中",
         stateCompleted: "已完成",
         stateFailed: "失败",
         stateCancelled: "已取消",
@@ -1292,6 +1552,9 @@
     });
 
     const el = {
+      deepseekSection: document.getElementById("deepseekSection"),
+      lmstudioSection: document.getElementById("lmstudioSection"),
+      backendRadios: Array.from(document.querySelectorAll('input[name="backendSelect"]')),
       modelId: document.getElementById("modelId"),
       provider: document.getElementById("provider"),
       timeoutSeconds: document.getElementById("timeoutSeconds"),
@@ -1300,6 +1563,15 @@
       apiKeyInput: document.getElementById("apiKeyInput"),
       apiKeyStatus: document.getElementById("apiKeyStatus"),
       clearApiKeyBtn: document.getElementById("clearApiKeyBtn"),
+      lmstudioBaseUrl: document.getElementById("lmstudioBaseUrl"),
+      lmstudioModelSelect: document.getElementById("lmstudioModelSelect"),
+      lmstudioModel: document.getElementById("lmstudioModel"),
+      lmstudioMaxTurns: document.getElementById("lmstudioMaxTurns"),
+      lmstudioSerialQueue: document.getElementById("lmstudioSerialQueue"),
+      lmstudioAutoStart: document.getElementById("lmstudioAutoStart"),
+      lmsModeRadios: Array.from(document.querySelectorAll('input[name="lmstudioMode"]')),
+      lmsConnStatus: document.getElementById("lmsConnStatus"),
+      fetchLmsModelsBtn: document.getElementById("fetchLmsModelsBtn"),
       saveStatus: document.getElementById("saveStatus"),
       saveBtn: document.getElementById("saveBtn"),
       refreshBtn: document.getElementById("refreshBtn"),
@@ -1314,15 +1586,50 @@
     };
 
     let coopEnabled = true;
+    let lmsProbeState = { checked: false, ok: false, models: [], error: "" };
+
+    function getSelectedBackend() {
+      const checked = el.backendRadios.find((r) => r.checked);
+      return checked ? checked.value : "deepseek";
+    }
+
+    function setSelectedBackend(backend) {
+      const normalized = backend === "lmstudio" ? "lmstudio" : "deepseek";
+      for (const r of el.backendRadios) {
+        r.checked = r.value === normalized;
+      }
+      el.deepseekSection.hidden = normalized !== "deepseek";
+      el.lmstudioSection.hidden = normalized !== "lmstudio";
+    }
+
+    function getSelectedLmsMode() {
+      const checked = el.lmsModeRadios.find((r) => r.checked);
+      return checked ? checked.value : "agent";
+    }
+
+    function setSelectedLmsMode(mode) {
+      const normalized = mode === "chat" ? "chat" : "agent";
+      for (const r of el.lmsModeRadios) {
+        r.checked = r.value === normalized;
+      }
+    }
+
+    function formatRouteSummary() {
+      if (!coopEnabled) return t("coopOff");
+      const backend = getSelectedBackend();
+      if (backend === "lmstudio") {
+        const lmsModel = el.lmstudioModel.value.trim() || "auto";
+        return `LM Studio · ${lmsModel}`;
+      }
+      return `DeepSeek · ${el.modelId.value.trim() || "deepseek-flash"}`;
+    }
 
     function renderCoopToggle(enabled) {
       coopEnabled = Boolean(enabled);
       el.coopEnabledToggle.checked = coopEnabled;
       el.coopSwitchLabel.textContent = coopEnabled ? t("coopOn") : t("coopOff");
       document.body.classList.toggle("is-paused", !coopEnabled);
-      el.activeModelSummary.textContent = coopEnabled
-        ? el.modelId.value.trim() || "deepseek-flash"
-        : t("coopOff");
+      el.activeModelSummary.textContent = formatRouteSummary();
     }
 
     async function handleCoopToggle() {
@@ -1367,6 +1674,9 @@
       }
       renderCoopToggle(coopEnabled);
       renderApiKeyStatus(latestApiKeyStatus);
+      renderLmsProbeStatus();
+      renderLmsModelOptions(lmsProbeState.models, el.lmstudioModel.value.trim());
+      el.lmstudioModel.placeholder = t("lmsAutoModelOption");
       renderTasks(latestTasks);
       if (lastStatusCustomText) {
         el.saveStatus.textContent = lastStatusCustomText;
@@ -1399,32 +1709,173 @@
 
     function readFormValues() {
       return {
+        backend: getSelectedBackend(),
         model: el.modelId.value.trim(),
         provider: el.provider.value.trim(),
         timeoutSeconds: Number(el.timeoutSeconds.value) || 300,
         dshHome: el.dshHome.value.trim(),
         dshBin: el.dshBin.value.trim(),
+        lmstudioBaseUrl: el.lmstudioBaseUrl.value.trim() || "http://127.0.0.1:1234/v1",
+        lmstudioModel: el.lmstudioModel.value.trim(),
+        lmstudioMode: getSelectedLmsMode(),
+        lmstudioMaxTurns: Math.max(1, Math.min(30, Number(el.lmstudioMaxTurns.value) || 10)),
+        lmstudioSerialQueue: Boolean(el.lmstudioSerialQueue.checked),
+        lmstudioAutoStart: Boolean(el.lmstudioAutoStart.checked),
       };
     }
 
     function updateDirtyState() {
-      el.activeModelSummary.textContent = coopEnabled
-        ? el.modelId.value.trim() || "deepseek-flash"
-        : t("coopOff");
+      el.activeModelSummary.textContent = formatRouteSummary();
       if (!savedSnapshot) return;
       const cur = readFormValues();
       const changed =
+        cur.backend !== savedSnapshot.backend ||
         cur.model !== savedSnapshot.model ||
         cur.provider !== savedSnapshot.provider ||
         cur.timeoutSeconds !== savedSnapshot.timeoutSeconds ||
         cur.dshHome !== savedSnapshot.dshHome ||
-        cur.dshBin !== savedSnapshot.dshBin;
+        cur.dshBin !== savedSnapshot.dshBin ||
+        cur.lmstudioBaseUrl !== savedSnapshot.lmstudioBaseUrl ||
+        cur.lmstudioModel !== savedSnapshot.lmstudioModel ||
+        cur.lmstudioMode !== savedSnapshot.lmstudioMode ||
+        cur.lmstudioMaxTurns !== savedSnapshot.lmstudioMaxTurns ||
+        cur.lmstudioSerialQueue !== savedSnapshot.lmstudioSerialQueue ||
+        cur.lmstudioAutoStart !== savedSnapshot.lmstudioAutoStart;
       if (changed) {
         setStatusKey("statusDirty", "dirty");
       } else if (el.saveStatus.classList.contains("dirty")) {
         setStatusKey("statusReady");
       }
     }
+
+    function renderLmsProbeStatus() {
+      el.lmsConnStatus.innerHTML = "";
+      const dot = document.createElement("span");
+      dot.className = "state-dot";
+      const label = document.createElement("span");
+      if (!lmsProbeState.checked) {
+        el.lmsConnStatus.className = "key-status";
+        label.textContent = t("lmsNotChecked");
+      } else if (lmsProbeState.ok) {
+        el.lmsConnStatus.className = "key-status configured";
+        label.textContent = t("lmsConnectedCount")(lmsProbeState.models.length);
+      } else {
+        el.lmsConnStatus.className = "key-status";
+        label.textContent = t("lmsOffline");
+      }
+      el.lmsConnStatus.appendChild(dot);
+      el.lmsConnStatus.appendChild(label);
+    }
+
+    function renderLmsModelOptions(models, currentModelId) {
+      el.lmstudioModelSelect.innerHTML = "";
+      const autoOpt = document.createElement("option");
+      autoOpt.value = "";
+      autoOpt.textContent = t("lmsAutoModelOption");
+      el.lmstudioModelSelect.appendChild(autoOpt);
+
+      const seen = new Set([""]);
+      for (const item of models || []) {
+        if (!item?.id || seen.has(item.id)) continue;
+        seen.add(item.id);
+        const opt = document.createElement("option");
+        opt.value = item.id;
+        opt.textContent = item.id;
+        el.lmstudioModelSelect.appendChild(opt);
+      }
+
+      if (currentModelId && !seen.has(currentModelId)) {
+        const customOpt = document.createElement("option");
+        customOpt.value = currentModelId;
+        customOpt.textContent = currentModelId;
+        el.lmstudioModelSelect.appendChild(customOpt);
+      }
+      el.lmstudioModelSelect.value = currentModelId || "";
+    }
+
+    async function detectLmStudioModels(quiet) {
+      const baseUrl = el.lmstudioBaseUrl.value.trim() || "http://127.0.0.1:1234/v1";
+      el.fetchLmsModelsBtn.disabled = true;
+      el.fetchLmsModelsBtn.textContent = t("lmsDetecting");
+      if (!isEmbedded) {
+        lmsProbeState = {
+          checked: true,
+          ok: true,
+          models: [{ id: "qwen3-14b" }, { id: "gpt-oss-20b" }],
+          error: "",
+        };
+        renderLmsProbeStatus();
+        renderLmsModelOptions(lmsProbeState.models, el.lmstudioModel.value.trim());
+        el.fetchLmsModelsBtn.disabled = false;
+        el.fetchLmsModelsBtn.textContent = t("detectModelsBtn");
+        if (!quiet) setStatus(t("lmsDetectOk")(lmsProbeState.models.length), "ok");
+        return;
+      }
+      try {
+        const res = await sendRequest("tools/call", {
+          name: "app_list_lmstudio_models",
+          arguments: { baseUrl, autoStart: Boolean(el.lmstudioAutoStart.checked) },
+        });
+        const data = res && res.structuredContent;
+        lmsProbeState = {
+          checked: true,
+          ok: Boolean(data && data.ok),
+          models: Array.isArray(data?.models) ? data.models : [],
+          error: data?.error || "",
+        };
+        renderLmsProbeStatus();
+        renderLmsModelOptions(lmsProbeState.models, el.lmstudioModel.value.trim());
+        if (!quiet) {
+          if (lmsProbeState.ok) {
+            const msgFn = data?.autoStarted ? t("lmsAutoStartOk") : t("lmsDetectOk");
+            setStatus(msgFn(lmsProbeState.models.length), "ok");
+          } else {
+            const rawErr = lmsProbeState.error || "unreachable";
+            const hint = /EACCES/i.test(rawErr) ? t("lmsPortBlockedHint") : "";
+            setStatus(t("lmsDetectErr") + hint + rawErr, "err");
+          }
+        }
+      } catch (err) {
+        lmsProbeState = { checked: true, ok: false, models: [], error: err.message };
+        renderLmsProbeStatus();
+        if (!quiet) setStatus(t("lmsDetectErr") + err.message, "err");
+      } finally {
+        el.fetchLmsModelsBtn.disabled = false;
+        el.fetchLmsModelsBtn.textContent = t("detectModelsBtn");
+      }
+    }
+
+    for (const radio of el.backendRadios) {
+      radio.addEventListener("change", () => {
+        if (!radio.checked) return;
+        setSelectedBackend(radio.value);
+        updateDirtyState();
+        if (radio.value === "lmstudio" && !lmsProbeState.checked) {
+          detectLmStudioModels(true);
+        }
+      });
+    }
+
+    for (const radio of el.lmsModeRadios) {
+      radio.addEventListener("change", () => {
+        if (!radio.checked) return;
+        updateDirtyState();
+      });
+    }
+
+    el.lmstudioModelSelect.addEventListener("change", () => {
+      el.lmstudioModel.value = el.lmstudioModelSelect.value;
+      updateDirtyState();
+    });
+
+    el.lmstudioModel.addEventListener("input", () => {
+      renderLmsModelOptions(lmsProbeState.models, el.lmstudioModel.value.trim());
+      updateDirtyState();
+    });
+
+    el.fetchLmsModelsBtn.addEventListener("click", () => detectLmStudioModels(false));
+    el.lmstudioSerialQueue.addEventListener("change", updateDirtyState);
+    el.lmstudioAutoStart.addEventListener("change", updateDirtyState);
 
     for (const radio of el.presetRadios) {
       radio.addEventListener("change", () => {
@@ -1452,7 +1903,14 @@
       updateDirtyState();
     });
 
-    for (const input of [el.provider, el.timeoutSeconds, el.dshHome, el.dshBin]) {
+    for (const input of [
+      el.provider,
+      el.timeoutSeconds,
+      el.dshHome,
+      el.dshBin,
+      el.lmstudioBaseUrl,
+      el.lmstudioMaxTurns,
+    ]) {
       input.addEventListener("input", updateDirtyState);
     }
 
@@ -1461,6 +1919,7 @@
       lastStatusKind = kind || "";
       lastStatusCustomText = text;
       el.saveStatus.textContent = text;
+      el.saveStatus.title = text;
       el.saveStatus.className = "status-line" + (kind ? " " + kind : "");
     }
 
@@ -1468,13 +1927,16 @@
       lastStatusKey = key;
       lastStatusKind = kind || "";
       lastStatusCustomText = "";
-      el.saveStatus.textContent = t(key);
+      const text = t(key);
+      el.saveStatus.textContent = text;
+      el.saveStatus.title = text;
       el.saveStatus.className = "status-line" + (kind ? " " + kind : "");
     }
 
     function formatStatusLabel(status) {
       const labels = {
         running: t("stateRunning"),
+        queued: t("stateQueued"),
         completed: t("stateCompleted"),
         failed: t("stateFailed"),
         cancelled: t("stateCancelled"),
@@ -1483,11 +1945,15 @@
       return labels[status] || status || t("stateUnknown");
     }
 
+    function isActiveTaskStatus(status) {
+      return status === "running" || status === "queued";
+    }
+
     function updatePolling(tasks) {
-      const hasRunning = tasks.some((t) => t.status === "running");
-      if (hasRunning && isEmbedded && !pollTimer) {
-        pollTimer = setInterval(loadState, 4000);
-      } else if ((!hasRunning || !isEmbedded) && pollTimer) {
+      const hasActive = tasks.some((item) => isActiveTaskStatus(item.status));
+      if (hasActive && isEmbedded && !pollTimer) {
+        pollTimer = setInterval(pollTasks, 4000);
+      } else if ((!hasActive || !isEmbedded) && pollTimer) {
         clearInterval(pollTimer);
         pollTimer = null;
       }
@@ -1495,13 +1961,13 @@
 
     function renderTasks(tasks) {
       const filtered = tasks.filter((item) => {
-        if (activeFilter === "running") return item.status === "running";
-        if (activeFilter === "done") return item.status !== "running";
+        if (activeFilter === "running") return isActiveTaskStatus(item.status);
+        if (activeFilter === "done") return !isActiveTaskStatus(item.status);
         return true;
       });
 
-      const runningCount = tasks.filter((item) => item.status === "running").length;
-      el.taskCount.textContent = t("taskCount")(tasks.length, runningCount);
+      const activeCount = tasks.filter((item) => isActiveTaskStatus(item.status)).length;
+      el.taskCount.textContent = t("taskCount")(tasks.length, activeCount);
 
       if (!filtered.length) {
         const title = tasks.length ? t("emptyMatchTitle") : t("emptyTitle");
@@ -1521,14 +1987,21 @@
         const identity = document.createElement("div");
         identity.className = "task-identity";
 
+        const backendKind = item.backend === "lmstudio" ? "lmstudio" : "deepseek";
+        const badgeEl = document.createElement("span");
+        badgeEl.className = `backend-badge ${backendKind}`;
+        badgeEl.textContent = backendKind === "lmstudio" ? t("badgeLms") : t("badgeDsh");
+
         const idEl = document.createElement("span");
         idEl.className = "task-id";
-        idEl.textContent = item.id || "dsh-task";
+        idEl.textContent = item.id || "coop-task";
 
         const modelEl = document.createElement("span");
         modelEl.className = "task-model";
-        modelEl.textContent = item.model || "deepseek-flash";
+        const modeSuffix = backendKind === "lmstudio" && item.mode ? ` (${item.mode})` : "";
+        modelEl.textContent = `${item.model || (backendKind === "lmstudio" ? "auto" : "deepseek-flash")}${modeSuffix}`;
 
+        identity.appendChild(badgeEl);
         identity.appendChild(idEl);
         identity.appendChild(modelEl);
 
@@ -1543,7 +2016,7 @@
         stateCell.appendChild(document.createTextNode(formatStatusLabel(item.status)));
         controls.appendChild(stateCell);
 
-        if (item.status === "running") {
+        if (isActiveTaskStatus(item.status)) {
           const cancelBtn = document.createElement("button");
           cancelBtn.type = "button";
           cancelBtn.className = "btn-text danger";
@@ -1699,27 +2172,45 @@
 
     el.clearApiKeyBtn.addEventListener("click", clearApiKey);
 
-    function renderState(state) {
+    function renderState(state, tasksOnly = false) {
       if (!state) return;
-      if (state.settings) {
+      if (!tasksOnly && state.settings) {
         const s = state.settings;
         const normalized = {
+          backend: s.backend === "lmstudio" ? "lmstudio" : "deepseek",
           model: s.model || "deepseek-flash",
           provider: s.provider || "deepseek-official",
           timeoutSeconds: Number(s.timeoutSeconds) || 300,
           dshHome: s.dshHome || "",
           dshBin: s.dshBin || "dsh",
+          lmstudioBaseUrl: s.lmstudioBaseUrl || "http://127.0.0.1:1234/v1",
+          lmstudioModel: s.lmstudioModel || "",
+          lmstudioMode: s.lmstudioMode === "chat" ? "chat" : "agent",
+          lmstudioMaxTurns: Number(s.lmstudioMaxTurns) || 10,
+          lmstudioSerialQueue: s.lmstudioSerialQueue !== false,
+          lmstudioAutoStart: s.lmstudioAutoStart !== false,
         };
         savedSnapshot = normalized;
+        setSelectedBackend(normalized.backend);
         el.modelId.value = normalized.model;
         setPresetRadio(normalized.model);
         el.provider.value = normalized.provider;
         el.timeoutSeconds.value = normalized.timeoutSeconds;
         el.dshHome.value = normalized.dshHome;
         el.dshBin.value = normalized.dshBin;
+        el.lmstudioBaseUrl.value = normalized.lmstudioBaseUrl;
+        el.lmstudioModel.value = normalized.lmstudioModel;
+        renderLmsModelOptions(lmsProbeState.models, normalized.lmstudioModel);
+        setSelectedLmsMode(normalized.lmstudioMode);
+        el.lmstudioMaxTurns.value = normalized.lmstudioMaxTurns;
+        el.lmstudioSerialQueue.checked = normalized.lmstudioSerialQueue;
+        el.lmstudioAutoStart.checked = normalized.lmstudioAutoStart;
         renderCoopToggle(s.enabled !== false);
         if ((s.language === "zh" || s.language === "en") && s.language !== currentLang) {
           applyLanguage(s.language, false);
+        }
+        if (normalized.backend === "lmstudio" && !lmsProbeState.checked && isEmbedded) {
+          detectLmStudioModels(true);
         }
       }
       if (state.apiKeyStatus) {
@@ -1734,9 +2225,19 @@
       if (!isEmbedded) return;
       try {
         const res = await sendRequest("tools/call", { name: "app_get_state", arguments: {} });
-        if (res && res.structuredContent) renderState(res.structuredContent);
+        if (res && res.structuredContent) renderState(res.structuredContent, false);
       } catch (err) {
         setStatus(t("errLoad") + err.message, "err");
+      }
+    }
+
+    async function pollTasks() {
+      if (!isEmbedded) return;
+      try {
+        const res = await sendRequest("tools/call", { name: "app_get_state", arguments: {} });
+        if (res && res.structuredContent) renderState(res.structuredContent, true);
+      } catch {
+        // ignore transient poll errors
       }
     }
 
@@ -1748,7 +2249,7 @@
       }
       if (!isEmbedded) {
         savedSnapshot = readFormValues();
-        el.activeModelSummary.textContent = payload.model || "deepseek-flash";
+        el.activeModelSummary.textContent = formatRouteSummary();
         if (pendingKey) {
           const prefix = pendingKey.startsWith("sk-") ? "sk-" : "";
           const masked = pendingKey.length <= 8 ? "****" : `${prefix}****${pendingKey.slice(-4)}`;
@@ -1814,11 +2315,18 @@
       if (!isEmbedded) {
         const demoState = {
           settings: {
+            backend: "deepseek",
             model: "deepseek-flash",
             provider: "deepseek-official",
             timeoutSeconds: 300,
             dshHome: "E:\\Antigravity Workspace\\Co-op with Deepseek",
             dshBin: "D:\\DSH Desktop\\resources\\runtime\\cli\\bin\\dsh.cmd",
+            lmstudioBaseUrl: "http://127.0.0.1:1234/v1",
+            lmstudioModel: "qwen3-14b",
+            lmstudioMode: "agent",
+            lmstudioMaxTurns: 10,
+            lmstudioSerialQueue: true,
+            lmstudioAutoStart: true,
           },
           apiKeyStatus: {
             configured: false,
@@ -1828,37 +2336,42 @@
           tasks: params.get("demo") === "1"
             ? [
                 {
-                  id: "dsh-7a3f1c",
+                  id: "lms-8b2d41",
+                  backend: "lmstudio",
+                  mode: "agent",
                   status: "running",
-                  model: "deepseek-flash",
+                  model: "qwen3-14b",
                   workspaceDir: "E:\\Antigravity Workspace\\Deepseek Co-Op Plugin",
-                  taskPreview: "Implement docs/dsh-plan/step-02.md: add structured git diff summary to MCP responses.",
+                  taskPreview: "Generate unit tests for normalizeBaseUrl and resolveSafeWorkspacePath in test/coop-mcp.test.mjs.",
                   exitCode: null,
-                  elapsedSeconds: 18,
-                  stdoutTail: "Reading docs/dsh-plan/step-02.md...\nEditing skills/dsh-delegate/scripts/dsh-mcp-server.mjs",
+                  elapsedSeconds: 12,
+                  stdoutTail: "[turn 1] tool: list_files(.)\n[turn 2] tool: read_file(skills/dsh-delegate/scripts/lmstudio-runner.mjs)",
                   stderrTail: "",
                 },
                 {
-                  id: "dsh-4c91b2",
+                  id: "dsh-7a3f1c",
+                  backend: "deepseek",
                   status: "completed",
                   model: "deepseek-flash",
                   workspaceDir: "E:\\Antigravity Workspace\\Deepseek Co-Op Plugin",
-                  taskPreview: "Implement docs/dsh-plan/step-01.md: add task filtering and syntax validation tests.",
+                  taskPreview: "Implement docs/dsh-plan/step-02.md: add structured git diff summary to MCP responses.",
                   exitCode: 0,
                   elapsedSeconds: 42,
                   stdoutTail: "Updated 2 files and verified with node --check. All checks passed.",
                   stderrTail: "",
                 },
                 {
-                  id: "dsh-19e0a8",
+                  id: "lms-19e0a8",
+                  backend: "lmstudio",
+                  mode: "chat",
                   status: "failed",
-                  model: "deepseek-reasoner",
+                  model: "gpt-oss-20b",
                   workspaceDir: "E:\\Antigravity Workspace\\Sample App",
-                  taskPreview: "Migrate legacy API handler to ESM and run unit tests.",
+                  taskPreview: "Summarize legacy API handler changes into CHANGELOG.md.",
                   exitCode: 1,
-                  elapsedSeconds: 29,
+                  elapsedSeconds: 5,
                   stdoutTail: "",
-                  stderrTail: "dsh: AUTH: Missing DEEPSEEK_API_KEY in isolated .env file.",
+                  stderrTail: "Cannot reach LM Studio at http://127.0.0.1:1234/v1: fetch failed",
                 },
               ]
             : [],
@@ -1870,7 +2383,7 @@
 
       try {
         const initRes = await sendRequest("ui/initialize", {
-          appInfo: { name: "Deepseek Co-Op", version: "0.1.5" },
+          appInfo: { name: "Deepseek Co-Op", version: "0.2.0" },
           appCapabilities: { availableDisplayModes: ["inline"] },
           protocolVersion: "2026-01-26",
         });
