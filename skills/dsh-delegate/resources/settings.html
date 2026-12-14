@@ -1031,7 +1031,7 @@
           <circle cx="73" cy="81" r="2.8" fill="#FFFFFF" />
         </svg>
         <h1 class="brand-title">Deepseek Co-Op</h1>
-        <span class="brand-version">0.2.0</span>
+        <span class="brand-version">0.2.1</span>
       </div>
 
       <div class="masthead-right">
@@ -1083,13 +1083,9 @@
         <div id="deepseekSection" class="backend-panel">
           <div class="field">
             <span class="field-label" data-i18n="modelPreset">Model preset</span>
-            <div class="segmented" role="radiogroup" aria-label="Executor model preset">
+            <div class="segmented segmented-two" role="radiogroup" aria-label="Executor model preset">
               <input type="radio" name="modelPreset" id="presetFlash" value="deepseek-flash" checked />
               <label for="presetFlash">V4.1 Flash</label>
-              <input type="radio" name="modelPreset" id="presetChat" value="deepseek-chat" />
-              <label for="presetChat">Chat</label>
-              <input type="radio" name="modelPreset" id="presetReasoner" value="deepseek-reasoner" />
-              <label for="presetReasoner">Reasoner</label>
               <input type="radio" name="modelPreset" id="presetCustom" value="__custom__" />
               <label for="presetCustom" data-i18n="presetCustom">Custom</label>
             </div>
@@ -1698,7 +1694,7 @@
       });
     }
 
-    const PRESETS = ["deepseek-flash", "deepseek-chat", "deepseek-reasoner"];
+    const PRESETS = ["deepseek-flash"];
 
     function setPresetRadio(modelValue) {
       const target = PRESETS.includes(modelValue) ? modelValue : "__custom__";
@@ -2383,7 +2379,7 @@
 
       try {
         const initRes = await sendRequest("ui/initialize", {
-          appInfo: { name: "Deepseek Co-Op", version: "0.2.0" },
+          appInfo: { name: "Deepseek Co-Op", version: "0.2.1" },
           appCapabilities: { availableDisplayModes: ["inline"] },
           protocolVersion: "2026-01-26",
         });

@@ -681,7 +681,7 @@ const TOOLS = [
         model: {
           type: "string",
           description:
-            "Optional model ID override (e.g. deepseek-flash, deepseek-reasoner, or an LM Studio loaded model ID).",
+            "Optional model ID override (e.g. deepseek-flash or an LM Studio loaded model ID).",
         },
         mode: {
           type: "string",
@@ -892,7 +892,7 @@ rl.on("line", async (line) => {
       sendResult(id, {
         protocolVersion: params?.protocolVersion || "2024-11-05",
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: "dsh-mcp-server", version: "0.2.0" },
+        serverInfo: { name: "dsh-mcp-server", version: "0.2.1" },
       });
     } else if (method === "ping") {
       sendResult(id, {});
