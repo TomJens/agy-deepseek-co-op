@@ -588,6 +588,16 @@
       background: var(--status-ok-bg);
     }
 
+    .combo-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .combo-stack input[hidden] {
+      display: none;
+    }
+
     .backend-panel[hidden] {
       display: none;
     }
@@ -1091,15 +1101,56 @@
             </div>
           </div>
 
+          <div class="field">
+            <div class="field-head">
+              <span class="field-label" data-i18n="dshCatalogLabel">Provider &amp; model catalog</span>
+              <div class="key-meta">
+                <span id="dshCatalogStatus" class="key-status" role="status" aria-live="polite">
+                  <span class="state-dot"></span>
+                  <span>Not loaded</span>
+                </span>
+                <button id="refreshDshCatalogBtn" class="btn-secondary" type="button" data-i18n="refreshCatalogBtn">
+                  Refresh list
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div class="field-grid">
-            <label class="field">
-              <span class="field-label" data-i18n="modelIdLabel">Model ID</span>
-              <input id="modelId" class="is-code" type="text" placeholder="deepseek-flash" autocomplete="off" />
-            </label>
-            <label class="field">
-              <span class="field-label" data-i18n="providerLabel">Provider route</span>
-              <input id="provider" class="is-code" type="text" placeholder="deepseek-official" autocomplete="off" />
-            </label>
+            <div class="field">
+              <label class="field-label" for="providerSelect" data-i18n="providerLabel">Provider route</label>
+              <div class="combo-stack">
+                <select id="providerSelect" class="is-code"></select>
+                <input
+                  id="provider"
+                  class="is-code"
+                  type="text"
+                  placeholder="deepseek-official"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  hidden
+                />
+              </div>
+            </div>
+            <div class="field">
+              <label class="field-label" for="modelSelect" data-i18n="modelIdLabel">Model ID</label>
+              <div class="combo-stack">
+                <select id="modelSelect" class="is-code"></select>
+                <input
+                  id="modelId"
+                  class="is-code"
+                  type="text"
+                  placeholder="deepseek-flash"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  hidden
+                />
+              </div>
+            </div>
           </div>
 
           <div class="field-grid">
@@ -1312,6 +1363,18 @@
         badgeLms: "LM Studio",
         modelPreset: "Model preset",
         presetCustom: "Custom",
+        dshCatalogLabel: "Provider & model catalog",
+        refreshCatalogBtn: "Refresh list",
+        dshCatalogLoading: "Loading...",
+        dshCatalogNotLoaded: "Not loaded",
+        dshCatalogSummary: (active, total, models) => `${active}/${total} active · ${models} model${models === 1 ? "" : "s"}`,
+        dshCatalogFailed: "Discovery failed",
+        dshCatalogLoadedToast: (active, models) => `Loaded ${active} active provider${active === 1 ? "" : "s"} and ${models} model${models === 1 ? "" : "s"}`,
+        dshCatalogErrToast: "DSH catalog load failed: ",
+        groupActiveProviders: "Active providers",
+        groupConfigurableProviders: "Other configurable providers",
+        customInputOption: "Custom input...",
+        noModelsInProvider: "No listed models (enter custom ID)",
         modelIdLabel: "Model ID",
         providerLabel: "Provider route",
         timeoutLabel: "Timeout (seconds)",
@@ -1408,6 +1471,18 @@
         badgeLms: "LM Studio",
         modelPreset: "模型预设",
         presetCustom: "自定义",
+        dshCatalogLabel: "服务商与模型目录",
+        refreshCatalogBtn: "刷新列表",
+        dshCatalogLoading: "读取中...",
+        dshCatalogNotLoaded: "未读取",
+        dshCatalogSummary: (active, total, models) => `${active}/${total} 已就绪 · ${models} 个模型`,
+        dshCatalogFailed: "读取失败",
+        dshCatalogLoadedToast: (active, models) => `已加载 ${active} 个就绪服务商、${models} 个模型`,
+        dshCatalogErrToast: "读取 DSH 目录失败：",
+        groupActiveProviders: "已就绪服务商",
+        groupConfigurableProviders: "其他可配置服务商",
+        customInputOption: "自定义输入...",
+        noModelsInProvider: "该服务商暂无预设模型（请手动输入）",
         modelIdLabel: "模型 ID",
         providerLabel: "服务商路由",
         timeoutLabel: "超时时间（秒）",
@@ -1551,6 +1626,10 @@
       deepseekSection: document.getElementById("deepseekSection"),
       lmstudioSection: document.getElementById("lmstudioSection"),
       backendRadios: Array.from(document.querySelectorAll('input[name="backendSelect"]')),
+      providerSelect: document.getElementById("providerSelect"),
+      modelSelect: document.getElementById("modelSelect"),
+      dshCatalogStatus: document.getElementById("dshCatalogStatus"),
+      refreshDshCatalogBtn: document.getElementById("refreshDshCatalogBtn"),
       modelId: document.getElementById("modelId"),
       provider: document.getElementById("provider"),
       timeoutSeconds: document.getElementById("timeoutSeconds"),
@@ -1583,6 +1662,9 @@
 
     let coopEnabled = true;
     let lmsProbeState = { checked: false, ok: false, models: [], error: "" };
+    let dshCatalogState = { checked: false, loading: false, ok: false, providers: [], error: "", key: "" };
+    let providerCustomMode = false;
+    let modelCustomMode = false;
 
     function getSelectedBackend() {
       const checked = el.backendRadios.find((r) => r.checked);
@@ -1670,6 +1752,8 @@
       }
       renderCoopToggle(coopEnabled);
       renderApiKeyStatus(latestApiKeyStatus);
+      renderDshCatalogStatus();
+      renderDshProviderAndModelPickers();
       renderLmsProbeStatus();
       renderLmsModelOptions(lmsProbeState.models, el.lmstudioModel.value.trim());
       el.lmstudioModel.placeholder = t("lmsAutoModelOption");
@@ -1696,10 +1780,229 @@
 
     const PRESETS = ["deepseek-flash"];
 
-    function setPresetRadio(modelValue) {
-      const target = PRESETS.includes(modelValue) ? modelValue : "__custom__";
+    function setPresetRadio(modelValue, providerValue) {
+      const p = providerValue !== undefined ? providerValue : el.provider.value.trim();
+      const isOfficialFlash = PRESETS.includes(modelValue) && (!p || p === "deepseek-official");
+      const target = isOfficialFlash ? modelValue : "__custom__";
       for (const radio of el.presetRadios) {
         radio.checked = radio.value === target;
+      }
+    }
+
+    function findCatalogProvider(providerId) {
+      return (dshCatalogState.providers || []).find((p) => p && p.id === providerId) || null;
+    }
+
+    function renderDshCatalogStatus() {
+      el.dshCatalogStatus.innerHTML = "";
+      const dot = document.createElement("span");
+      dot.className = "state-dot";
+      const label = document.createElement("span");
+      if (dshCatalogState.loading) {
+        el.dshCatalogStatus.className = "key-status";
+        label.textContent = t("dshCatalogLoading");
+      } else if (!dshCatalogState.checked) {
+        el.dshCatalogStatus.className = "key-status";
+        label.textContent = t("dshCatalogNotLoaded");
+      } else if (dshCatalogState.ok) {
+        const list = dshCatalogState.providers || [];
+        const activeCount = list.filter((p) => p.active).length;
+        const modelCount = list.reduce((sum, p) => sum + (Array.isArray(p.models) ? p.models.length : 0), 0);
+        el.dshCatalogStatus.className = "key-status configured";
+        label.textContent = t("dshCatalogSummary")(activeCount, list.length, modelCount);
+      } else {
+        el.dshCatalogStatus.className = "key-status";
+        label.textContent = t("dshCatalogFailed");
+      }
+      el.dshCatalogStatus.appendChild(dot);
+      el.dshCatalogStatus.appendChild(label);
+    }
+
+    function renderDshModelOptions(providerId, currentModelId) {
+      const providerInfo = findCatalogProvider(providerId);
+      const models = providerInfo && Array.isArray(providerInfo.models) ? providerInfo.models : [];
+      el.modelSelect.innerHTML = "";
+
+      const seen = new Set();
+      for (const m of models) {
+        if (!m || !m.id || seen.has(m.id)) continue;
+        seen.add(m.id);
+        const opt = document.createElement("option");
+        opt.value = m.id;
+        opt.textContent = m.name && m.name !== m.id ? `${m.name} (${m.id})` : m.id;
+        el.modelSelect.appendChild(opt);
+      }
+
+      if (!models.length && currentModelId && !modelCustomMode) {
+        const curOpt = document.createElement("option");
+        curOpt.value = currentModelId;
+        curOpt.textContent = currentModelId;
+        el.modelSelect.appendChild(curOpt);
+        seen.add(currentModelId);
+      }
+
+      const customOpt = document.createElement("option");
+      customOpt.value = "__custom__";
+      customOpt.textContent = models.length ? t("customInputOption") : t("noModelsInProvider");
+      el.modelSelect.appendChild(customOpt);
+
+      if (!modelCustomMode && currentModelId && seen.has(currentModelId)) {
+        el.modelSelect.value = currentModelId;
+        el.modelId.hidden = true;
+      } else {
+        el.modelSelect.value = "__custom__";
+        el.modelId.hidden = false;
+      }
+    }
+
+    function renderDshProviderAndModelPickers() {
+      const currentProvider = el.provider.value.trim();
+      const currentModel = el.modelId.value.trim();
+      const providers = dshCatalogState.providers || [];
+      el.providerSelect.innerHTML = "";
+
+      const activeProviders = providers.filter((p) => p && p.active);
+      const otherProviders = providers.filter((p) => p && !p.active);
+      const seen = new Set();
+
+      const addGroup = (groupLabel, list) => {
+        if (!list.length) return;
+        const group = document.createElement("optgroup");
+        group.label = groupLabel;
+        for (const p of list) {
+          if (!p.id || seen.has(p.id)) continue;
+          seen.add(p.id);
+          const opt = document.createElement("option");
+          opt.value = p.id;
+          const mCount = Array.isArray(p.models) ? p.models.length : 0;
+          const baseLabel = p.name && p.name !== p.id ? `${p.name} (${p.id})` : p.id;
+          opt.textContent = mCount ? `${baseLabel} · ${mCount}` : baseLabel;
+          group.appendChild(opt);
+        }
+        if (group.children.length) el.providerSelect.appendChild(group);
+      };
+
+      addGroup(t("groupActiveProviders"), activeProviders);
+      addGroup(t("groupConfigurableProviders"), otherProviders);
+
+      if (!providers.length && currentProvider && !providerCustomMode) {
+        const curOpt = document.createElement("option");
+        curOpt.value = currentProvider;
+        curOpt.textContent = currentProvider;
+        el.providerSelect.appendChild(curOpt);
+        seen.add(currentProvider);
+      }
+
+      const customOpt = document.createElement("option");
+      customOpt.value = "__custom__";
+      customOpt.textContent = t("customInputOption");
+      el.providerSelect.appendChild(customOpt);
+
+      if (!providerCustomMode && currentProvider && seen.has(currentProvider)) {
+        el.providerSelect.value = currentProvider;
+        el.provider.hidden = true;
+      } else {
+        el.providerSelect.value = "__custom__";
+        el.provider.hidden = false;
+      }
+
+      renderDshModelOptions(currentProvider, currentModel);
+    }
+
+    async function detectDshCatalog(quiet, forceRefresh = false) {
+      const dshBin = el.dshBin.value.trim() || "dsh";
+      const dshHome = el.dshHome.value.trim();
+      const key = `${dshBin}::${dshHome}`;
+      if (!forceRefresh && dshCatalogState.loading && dshCatalogState.key === key) return;
+
+      dshCatalogState = { ...dshCatalogState, loading: true, key };
+      el.refreshDshCatalogBtn.disabled = true;
+      el.refreshDshCatalogBtn.textContent = t("dshCatalogLoading");
+      renderDshCatalogStatus();
+
+      if (!isEmbedded) {
+        dshCatalogState = {
+          checked: true,
+          loading: false,
+          ok: true,
+          key,
+          error: "",
+          providers: [
+            {
+              id: "deepseek-official",
+              name: "DeepSeek API",
+              active: true,
+              models: [
+                { id: "deepseek-flash", name: "DeepSeek-V4.1-Flash" },
+                { id: "deepseek-v4-pro", name: "DeepSeek-V4-Pro" },
+              ],
+            },
+            {
+              id: "dsh-opencode-go",
+              name: "DSH OpenCode Go",
+              active: true,
+              models: [
+                { id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash 1214" },
+                { id: "glm-5.4", name: "GLM-5.4" },
+                { id: "gpt-6-luna", name: "GPT-6 Luna" },
+              ],
+            },
+            { id: "anthropic", name: "anthropic", active: false, models: [] },
+            { id: "openai", name: "openai", active: false, models: [] },
+          ],
+        };
+        providerCustomMode = false;
+        modelCustomMode = false;
+        renderDshCatalogStatus();
+        renderDshProviderAndModelPickers();
+        el.refreshDshCatalogBtn.disabled = false;
+        el.refreshDshCatalogBtn.textContent = t("refreshCatalogBtn");
+        if (!quiet) {
+          const activeCount = dshCatalogState.providers.filter((p) => p.active).length;
+          const modelCount = dshCatalogState.providers.reduce((sum, p) => sum + p.models.length, 0);
+          setStatus(t("dshCatalogLoadedToast")(activeCount, modelCount), "ok");
+        }
+        return;
+      }
+
+      try {
+        const res = await sendRequest("tools/call", {
+          name: "app_list_dsh_catalog",
+          arguments: { dshBin, dshHome, forceRefresh },
+        });
+        const data = res && res.structuredContent;
+        const providers = Array.isArray(data?.providers) ? data.providers : [];
+        dshCatalogState = {
+          checked: true,
+          loading: false,
+          ok: Boolean(data && data.ok),
+          providers,
+          error: data?.error || "",
+          key,
+        };
+        if (dshCatalogState.ok) {
+          providerCustomMode = false;
+          modelCustomMode = false;
+        }
+        renderDshCatalogStatus();
+        renderDshProviderAndModelPickers();
+        if (!quiet) {
+          if (dshCatalogState.ok) {
+            const activeCount = providers.filter((p) => p.active).length;
+            const modelCount = providers.reduce((sum, p) => sum + (Array.isArray(p.models) ? p.models.length : 0), 0);
+            setStatus(t("dshCatalogLoadedToast")(activeCount, modelCount), "ok");
+          } else {
+            setStatus(t("dshCatalogErrToast") + (dshCatalogState.error || "unknown error"), "err");
+          }
+        }
+      } catch (err) {
+        dshCatalogState = { checked: true, loading: false, ok: false, providers: [], error: err.message, key };
+        renderDshCatalogStatus();
+        renderDshProviderAndModelPickers();
+        if (!quiet) setStatus(t("dshCatalogErrToast") + err.message, "err");
+      } finally {
+        el.refreshDshCatalogBtn.disabled = false;
+        el.refreshDshCatalogBtn.textContent = t("refreshCatalogBtn");
       }
     }
 
@@ -1848,9 +2151,66 @@
         updateDirtyState();
         if (radio.value === "lmstudio" && !lmsProbeState.checked) {
           detectLmStudioModels(true);
+        } else if (radio.value === "deepseek" && !dshCatalogState.checked) {
+          detectDshCatalog(true, false);
         }
       });
     }
+
+    el.refreshDshCatalogBtn.addEventListener("click", () => detectDshCatalog(false, true));
+
+    el.providerSelect.addEventListener("change", () => {
+      const picked = el.providerSelect.value;
+      if (picked === "__custom__") {
+        providerCustomMode = true;
+        el.provider.hidden = false;
+        el.provider.focus();
+        el.provider.select();
+        renderDshModelOptions(el.provider.value.trim(), el.modelId.value.trim());
+      } else {
+        providerCustomMode = false;
+        el.provider.value = picked;
+        el.provider.hidden = true;
+        const pInfo = findCatalogProvider(picked);
+        const models = pInfo && Array.isArray(pInfo.models) ? pInfo.models : [];
+        const curModel = el.modelId.value.trim();
+        if (models.length && !models.some((m) => m.id === curModel)) {
+          modelCustomMode = false;
+          el.modelId.value = models[0].id;
+        } else if (!models.length) {
+          modelCustomMode = true;
+        } else {
+          modelCustomMode = false;
+        }
+        renderDshModelOptions(picked, el.modelId.value.trim());
+      }
+      setPresetRadio(el.modelId.value.trim(), el.provider.value.trim());
+      updateDirtyState();
+    });
+
+    el.modelSelect.addEventListener("change", () => {
+      const picked = el.modelSelect.value;
+      if (picked === "__custom__") {
+        modelCustomMode = true;
+        el.modelId.hidden = false;
+        el.modelId.focus();
+        el.modelId.select();
+      } else {
+        modelCustomMode = false;
+        el.modelId.value = picked;
+        el.modelId.hidden = true;
+      }
+      setPresetRadio(el.modelId.value.trim(), el.provider.value.trim());
+      updateDirtyState();
+    });
+
+    el.dshHome.addEventListener("change", () => {
+      if (getSelectedBackend() === "deepseek") detectDshCatalog(true, true);
+    });
+
+    el.dshBin.addEventListener("change", () => {
+      if (getSelectedBackend() === "deepseek") detectDshCatalog(true, true);
+    });
 
     for (const radio of el.lmsModeRadios) {
       radio.addEventListener("change", () => {
@@ -1877,10 +2237,18 @@
       radio.addEventListener("change", () => {
         if (!radio.checked) return;
         if (radio.value !== "__custom__") {
+          providerCustomMode = false;
+          modelCustomMode = false;
+          el.provider.value = "deepseek-official";
           el.modelId.value = radio.value;
+          renderDshProviderAndModelPickers();
         } else {
-          el.modelId.focus();
-          el.modelId.select();
+          if (!el.modelId.hidden) {
+            el.modelId.focus();
+            el.modelId.select();
+          } else {
+            el.modelSelect.focus();
+          }
         }
         updateDirtyState();
       });
@@ -1895,12 +2263,17 @@
     }
 
     el.modelId.addEventListener("input", () => {
-      setPresetRadio(el.modelId.value.trim());
+      setPresetRadio(el.modelId.value.trim(), el.provider.value.trim());
+      updateDirtyState();
+    });
+
+    el.provider.addEventListener("input", () => {
+      renderDshModelOptions(el.provider.value.trim(), el.modelId.value.trim());
+      setPresetRadio(el.modelId.value.trim(), el.provider.value.trim());
       updateDirtyState();
     });
 
     for (const input of [
-      el.provider,
       el.timeoutSeconds,
       el.dshHome,
       el.dshBin,
@@ -2189,11 +2562,15 @@
         savedSnapshot = normalized;
         setSelectedBackend(normalized.backend);
         el.modelId.value = normalized.model;
-        setPresetRadio(normalized.model);
         el.provider.value = normalized.provider;
+        setPresetRadio(normalized.model, normalized.provider);
+        providerCustomMode = false;
+        modelCustomMode = false;
         el.timeoutSeconds.value = normalized.timeoutSeconds;
         el.dshHome.value = normalized.dshHome;
         el.dshBin.value = normalized.dshBin;
+        renderDshProviderAndModelPickers();
+        renderDshCatalogStatus();
         el.lmstudioBaseUrl.value = normalized.lmstudioBaseUrl;
         el.lmstudioModel.value = normalized.lmstudioModel;
         renderLmsModelOptions(lmsProbeState.models, normalized.lmstudioModel);
@@ -2204,6 +2581,10 @@
         renderCoopToggle(s.enabled !== false);
         if ((s.language === "zh" || s.language === "en") && s.language !== currentLang) {
           applyLanguage(s.language, false);
+        }
+        const catalogKey = `${normalized.dshBin || "dsh"}::${normalized.dshHome || ""}`;
+        if (normalized.backend === "deepseek" && (!dshCatalogState.checked || dshCatalogState.key !== catalogKey)) {
+          detectDshCatalog(true, false);
         }
         if (normalized.backend === "lmstudio" && !lmsProbeState.checked && isEmbedded) {
           detectLmStudioModels(true);

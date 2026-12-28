@@ -626,3 +626,106 @@ process.exit(1);
   assert.match(eaccesRes.error, /EACCES/i);
   assert.match(eaccesRes.error, /12340/);
 });
+
+test("app_list_dsh_catalog discovers providers and models via probe patch, caches results, and handles errors", async (t) => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-dsh-catalog-"));
+  const dataDir = path.join(tmpRoot, "data");
+  const dshHome = path.join(tmpRoot, "dsh-home");
+  const countFile = path.join(tmpRoot, "invocations.txt");
+  const stubScript = path.join(tmpRoot, "stub-dsh.mjs");
+
+  fs.writeFileSync(
+    stubScript,
+    `import fs from "node:fs";
+const args = process.argv.slice(2);
+const countFile = ${JSON.stringify(countFile)};
+const prev = fs.existsSync(countFile) ? Number(fs.readFileSync(countFile, "utf8")) : 0;
+fs.writeFileSync(countFile, String(prev + 1), "utf8");
+
+if (process.env.STUB_DSH_FAIL === "1") {
+  console.error("simulated dsh failure");
+  process.exit(1);
+}
+
+const patchIdx = args.indexOf("--patch");
+if (args[0] !== "headless" || patchIdx < 0 || !args[patchIdx + 1]) {
+  console.error("unexpected args: " + args.join(" "));
+  process.exit(2);
+}
+const patchText = fs.readFileSync(args[patchIdx + 1], "utf8");
+if (!patchText.includes("dsh-catalog-probe.mjs")) {
+  console.error("missing probe script in patch");
+  process.exit(3);
+}
+
+const payload = {
+  providers: [
+    {
+      id: "deepseek-official",
+      name: "DeepSeek API",
+      active: true,
+      models: [
+        { id: "deepseek-flash", name: "DeepSeek-V4.1-Flash" },
+        { id: "deepseek-v4-pro", name: "DeepSeek-V4-Pro" },
+      ],
+    },
+    {
+      id: "dsh-opencode-go",
+      name: "DSH OpenCode Go",
+      active: true,
+      models: [{ id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash" }],
+    },
+    { id: "anthropic", name: "anthropic", active: false, models: [] },
+  ],
+};
+console.log("__DSH_CATALOG_JSON__" + JSON.stringify(payload));
+`,
+    "utf8"
+  );
+
+  let dshBin;
+  if (process.platform === "win32") {
+    dshBin = path.join(tmpRoot, "stub-dsh.cmd");
+    fs.writeFileSync(dshBin, `@echo off\r\n"${process.execPath}" "${stubScript}" %*\r\n`, "utf8");
+  } else {
+    dshBin = path.join(tmpRoot, "stub-dsh.sh");
+    fs.writeFileSync(dshBin, `#!/bin/sh\nexec "${process.execPath}" "${stubScript}" "$@"\n`, {
+      encoding: "utf8",
+      mode: 0o755,
+    });
+  }
+
+  const client = createMcpClient(dataDir);
+  t.after(async () => {
+    await client.close();
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  });
+
+  const first = await client.callTool("app_list_dsh_catalog", { dshBin, dshHome });
+  assert.equal(first.isError, false);
+  assert.equal(first.structuredContent.ok, true);
+  assert.equal(first.structuredContent.providers.length, 3);
+  assert.equal(first.structuredContent.providers[0].id, "deepseek-official");
+  assert.equal(first.structuredContent.providers[1].models[0].id, "deepseek-v4.1-flash");
+  assert.equal(Number(fs.readFileSync(countFile, "utf8")), 1);
+
+  // Cached call should not re-invoke dsh
+  const second = await client.callTool("app_list_dsh_catalog", { dshBin, dshHome });
+  assert.equal(second.structuredContent.ok, true);
+  assert.equal(second.structuredContent.cached, true);
+  assert.equal(Number(fs.readFileSync(countFile, "utf8")), 1);
+
+  // forceRefresh bypasses cache
+  const refreshed = await client.callTool("app_list_dsh_catalog", { dshBin, dshHome, forceRefresh: true });
+  assert.equal(refreshed.structuredContent.ok, true);
+  assert.notEqual(refreshed.structuredContent.cached, true);
+  assert.equal(Number(fs.readFileSync(countFile, "utf8")), 2);
+
+  // Error handling on non-zero exit
+  const failClient = createMcpClient(dataDir, { STUB_DSH_FAIL: "1" });
+  t.after(() => failClient.close());
+  const failed = await failClient.callTool("app_list_dsh_catalog", { dshBin, dshHome, forceRefresh: true });
+  assert.equal(failed.isError, false);
+  assert.equal(failed.structuredContent.ok, false);
+  assert.match(failed.structuredContent.error, /simulated dsh failure/);
+});
