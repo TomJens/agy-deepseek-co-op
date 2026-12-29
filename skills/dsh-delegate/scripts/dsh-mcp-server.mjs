@@ -16,6 +16,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PATCH_PATH = path.resolve(__dirname, "../resources/headless-safe.patch.yml");
+const CATALOG_PROBE_SCRIPT_PATH = path.resolve(__dirname, "./dsh-catalog-probe.mjs");
 const SETTINGS_HTML_PATH = path.resolve(__dirname, "../resources/settings.html");
 const APP_URI = "ui://dsh-coop/settings.html";
 const MAX_OUTPUT_BUFFER_CHARS = 200 * 1024;
@@ -159,6 +160,104 @@ function writeModelPatch(provider, model) {
   ].join("\n");
   fs.writeFileSync(patchFile, content, "utf8");
   return patchFile;
+}
+
+const dshCatalogCache = new Map();
+const DSH_CATALOG_TTL_MS = 5 * 60 * 1000;
+
+function writeCatalogProbePatch() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const patchFile = path.join(DATA_DIR, "catalog-probe.patch.yml");
+  const scriptPosix = CATALOG_PROBE_SCRIPT_PATH.replace(/\\/g, "/");
+  const content = [
+    "- id: headless-runner",
+    "  disabled: true",
+    "- insert:",
+    "    - id: dsh-coop-catalog-probe",
+    `      name: ${JSON.stringify(scriptPosix)}`,
+    "",
+  ].join("\n");
+  fs.writeFileSync(patchFile, content, "utf8");
+  return patchFile;
+}
+
+function discoverDshCatalog({ dshBin, dshHome, forceRefresh = false }) {
+  const bin = typeof dshBin === "string" && dshBin.trim() ? dshBin.trim() : "dsh";
+  const home = typeof dshHome === "string" && dshHome.trim() ? dshHome.trim() : path.join(os.homedir(), ".dsh-headless");
+  const cacheKey = `${bin}::${home}`;
+  const cached = dshCatalogCache.get(cacheKey);
+  if (!forceRefresh && cached && Date.now() - cached.fetchedAt < DSH_CATALOG_TTL_MS) {
+    return Promise.resolve({ ...cached.result, cached: true });
+  }
+
+  let probePatchPath;
+  try {
+    fs.mkdirSync(home, { recursive: true });
+    probePatchPath = writeCatalogProbePatch();
+  } catch (err) {
+    return Promise.resolve({
+      ok: false,
+      providers: [],
+      error: `Failed to prepare DSH catalog probe: ${err.message}`,
+    });
+  }
+
+  const env = { ...process.env, DSH_HOME: home };
+  if (hasDotEnvApiKey(home)) {
+    delete env.DEEPSEEK_API_KEY;
+  }
+
+  return new Promise((resolve) => {
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+    const child = spawnDsh(bin, ["headless", "--patch", probePatchPath, "probe"], os.homedir(), env);
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (result.ok) {
+        dshCatalogCache.set(cacheKey, { fetchedAt: Date.now(), result });
+      }
+      resolve(result);
+    };
+    const timer = setTimeout(() => {
+      try {
+        child.kill();
+      } catch {
+        // ignore
+      }
+      finish({ ok: false, providers: [], error: "DSH catalog probe timed out after 20s" });
+    }, 20000);
+
+    child.stdout.on("data", (chunk) => {
+      stdout = appendCapped(stdout, chunk.toString("utf8"));
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr = appendCapped(stderr, chunk.toString("utf8"));
+    });
+    child.on("error", (err) => {
+      finish({ ok: false, providers: [], error: `Failed to spawn '${bin}': ${err.message}` });
+    });
+    child.on("close", (code) => {
+      const marker = "__DSH_CATALOG_JSON__";
+      const idx = stdout.lastIndexOf(marker);
+      if (idx !== -1) {
+        const line = stdout.slice(idx + marker.length).split(/\r?\n/)[0].trim();
+        try {
+          const parsed = JSON.parse(line);
+          const providers = Array.isArray(parsed.providers) ? parsed.providers : [];
+          finish({ ok: true, providers, dshHome: home });
+          return;
+        } catch (err) {
+          finish({ ok: false, providers: [], error: `Invalid catalog JSON: ${err.message}` });
+          return;
+        }
+      }
+      const errDetail = stderr.trim().split(/\r?\n/).slice(-4).join(" | ") || `exit code ${code}`;
+      finish({ ok: false, providers: [], error: errDetail });
+    });
+  });
 }
 
 function readEnvFileKey(envFile, varName) {
@@ -794,6 +893,19 @@ const TOOLS = [
     _meta: { ui: { visibility: ["app"] } },
   },
   {
+    name: "app_list_dsh_catalog",
+    description: "App-only: discover all registered and configurable DSH providers and their models.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dshBin: { type: "string" },
+        dshHome: { type: "string" },
+        forceRefresh: { type: "boolean" },
+      },
+    },
+    _meta: { ui: { visibility: ["app"] } },
+  },
+  {
     name: "app_list_lmstudio_models",
     description: "App-only: fetch loaded models from the configured LM Studio server (auto-starting if enabled).",
     inputSchema: {
@@ -980,6 +1092,26 @@ rl.on("line", async (line) => {
         sendResult(id, {
           isError: !res.found,
           content: [{ type: "text", text: res.message }],
+        });
+      } else if (name === "app_list_dsh_catalog") {
+        const settings = loadSettings();
+        const targetBin = typeof args.dshBin === "string" && args.dshBin.trim() ? args.dshBin.trim() : settings.dshBin;
+        const targetHome =
+          typeof args.dshHome === "string" && args.dshHome.trim() ? args.dshHome.trim() : settings.dshHome;
+        const result = await discoverDshCatalog({
+          dshBin: targetBin,
+          dshHome: targetHome,
+          forceRefresh: Boolean(args.forceRefresh),
+        });
+        const activeCount = result.providers.filter((p) => p.active).length;
+        const modelCount = result.providers.reduce((sum, p) => sum + (Array.isArray(p.models) ? p.models.length : 0), 0);
+        const text = result.ok
+          ? `Discovered ${result.providers.length} DSH provider(s) (${activeCount} active) and ${modelCount} model(s).`
+          : `Failed to discover DSH catalog: ${result.error}`;
+        sendResult(id, {
+          isError: false,
+          content: [{ type: "text", text }],
+          structuredContent: result,
         });
       } else if (name === "list_lmstudio_models" || name === "app_list_lmstudio_models") {
         const settings = loadSettings();
