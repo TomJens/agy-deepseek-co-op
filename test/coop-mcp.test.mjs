@@ -367,7 +367,7 @@ test("MCP server end-to-end: tools, model discovery, chat/agent execution, sandb
 
   // 1. Initialize, tools/list, resources/list, resources/read
   const init = await client.request("initialize", { protocolVersion: "2024-11-05" });
-  assert.equal(init.serverInfo.version, "0.2.1");
+  assert.equal(init.serverInfo.version, "0.3.0");
 
   const toolsRes = await client.request("tools/list");
   const toolNames = toolsRes.tools.map((x) => x.name);

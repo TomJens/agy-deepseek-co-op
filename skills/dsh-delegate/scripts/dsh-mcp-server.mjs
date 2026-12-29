@@ -1004,7 +1004,7 @@ rl.on("line", async (line) => {
       sendResult(id, {
         protocolVersion: params?.protocolVersion || "2024-11-05",
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: "dsh-mcp-server", version: "0.2.1" },
+        serverInfo: { name: "dsh-mcp-server", version: "0.3.0" },
       });
     } else if (method === "ping") {
       sendResult(id, {});
