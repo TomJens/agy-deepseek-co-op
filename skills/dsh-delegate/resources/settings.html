@@ -637,12 +637,20 @@
       color: var(--status-ok);
     }
 
+    .key-status.error {
+      color: var(--status-err);
+    }
+
     .key-status .state-dot {
       background: var(--text-muted);
     }
 
     .key-status.configured .state-dot {
       background: var(--status-ok);
+    }
+
+    .key-status.error .state-dot {
+      background: var(--status-err);
     }
 
     .field-note {
@@ -1041,7 +1049,7 @@
           <circle cx="73" cy="81" r="2.8" fill="#FFFFFF" />
         </svg>
         <h1 class="brand-title">Deepseek Co-Op</h1>
-        <span class="brand-version">0.3.0</span>
+        <span class="brand-version">0.3.1</span>
       </div>
 
       <div class="masthead-right">
@@ -1053,7 +1061,7 @@
           <span id="activeModelSummary" class="route-model">deepseek-flash</span>
         </div>
 
-        <label class="coop-switch" title="Toggle DeepSeek delegation">
+        <label id="coopSwitch" class="coop-switch" title="Pause or resume new task delegation (running tasks continue)">
           <input type="checkbox" role="switch" id="coopEnabledToggle" checked />
           <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
           <span id="coopSwitchLabel" class="switch-label">Active</span>
@@ -1073,11 +1081,7 @@
     <section class="pane" aria-labelledby="configHeading">
       <div class="section-head">
         <h2 id="configHeading" class="section-title" data-i18n="configHeading">Executor configuration</h2>
-        <span class="section-meta" data-i18n="runtimePatch">Runtime patch</span>
       </div>
-      <p class="section-desc" data-i18n="configDesc">
-        Choose the active Subagent backend (DeepSeek Harness or local LM Studio), model, and runtime limits for delegated coding tasks.
-      </p>
 
       <div class="field-group">
         <div class="field">
@@ -1174,19 +1178,19 @@
                   <span class="state-dot"></span>
                   <span>Not configured</span>
                 </span>
-                <button id="clearApiKeyBtn" class="btn-text danger" type="button" data-i18n="clearBtn" hidden>Clear</button>
+                <button id="clearApiKeyBtn" class="btn-text danger" type="button" data-i18n="clearBtn" hidden>Remove key</button>
               </div>
             </div>
             <input
               id="apiKeyInput"
               class="is-code"
               type="password"
-              placeholder="Paste sk-... to configure automatically"
+              placeholder="Paste sk-... to save automatically"
               autocomplete="off"
               spellcheck="false"
             />
             <p class="field-note" data-i18n="apiKeyNote">
-              Automatically writes DEEPSEEK_API_KEY into the isolated DSH home .env file and clears this box after saving.
+              Writes DEEPSEEK_API_KEY to the isolated .env file as soon as you enter 8+ characters (no Save needed), then clears this box. Removing the key deletes it from .env immediately.
             </p>
           </div>
         </div>
@@ -1256,7 +1260,7 @@
             <span class="check-copy">
               <span class="check-title" data-i18n="lmsSerialLabel">Single-GPU serial queue</span>
               <span class="field-note" data-i18n="lmsSerialNote">
-                Runs local LM Studio tasks one at a time to protect 16GB VRAM from OOM crashes.
+                Runs local LM Studio tasks one at a time to avoid local VRAM out-of-memory crashes.
               </span>
             </span>
           </label>
@@ -1266,7 +1270,7 @@
             <span class="check-copy">
               <span class="check-title" data-i18n="lmsAutoStartLabel">Auto-start local server (via lms)</span>
               <span class="field-note" data-i18n="lmsAutoStartNote">
-                Automatically runs lms server start when localhost LM Studio is offline.
+                Runs lms server start when you click Detect models or dispatch a task while localhost LM Studio is offline.
               </span>
             </span>
           </label>
@@ -1286,7 +1290,7 @@
       </div>
 
       <p class="footnote" data-i18n="footnote">
-        Saved to the local MCP server and applied via a runtime --patch overlay on every headless invocation. Press Ctrl+S to save.
+        Saved to the local MCP server and applied immediately to new DeepSeek or LM Studio subagent tasks. Press Ctrl+S to save.
       </p>
     </section>
 
@@ -1301,18 +1305,18 @@
           <input type="radio" name="taskFilter" id="filterAll" value="all" checked />
           <label for="filterAll" data-i18n="filterAll">All</label>
           <input type="radio" name="taskFilter" id="filterRunning" value="running" />
-          <label for="filterRunning" data-i18n="filterRunning">Running</label>
+          <label for="filterRunning" data-i18n="filterRunning">Active</label>
           <input type="radio" name="taskFilter" id="filterDone" value="done" />
           <label for="filterDone" data-i18n="filterDone">Finished</label>
         </div>
-        <button id="refreshBtn" class="btn-text" type="button" data-i18n="refreshBtn">Refresh</button>
+        <button id="refreshBtn" class="btn-text" type="button" data-i18n="refreshBtn">Refresh tasks</button>
       </div>
 
       <div id="taskList" class="task-feed">
         <div class="empty-state">
           <p class="empty-title" data-i18n="emptyTitle">No delegated tasks yet</p>
           <p class="empty-copy" data-i18n="emptyCopy">
-            Tasks dispatched from Antigravity via run_dsh_task or dispatch_dsh_task appear here with live status and output logs.
+            When Antigravity delegates a coding task to DeepSeek or LM Studio, its progress and logs appear here.
           </p>
         </div>
       </div>
@@ -1333,8 +1337,7 @@
       en: {
         plannerRole: "Planner",
         configHeading: "Executor configuration",
-        runtimePatch: "Runtime patch",
-        configDesc: "Choose the active Subagent backend (DeepSeek Harness or local LM Studio), model, and runtime limits for delegated coding tasks.",
+        coopSwitchTitle: "Pause or resume new task delegation (running tasks continue)",
         backendLabel: "Executor backend",
         backendDeepseek: "DeepSeek (DSH)",
         backendLmstudio: "LM Studio (Local)",
@@ -1352,13 +1355,13 @@
         lmsModeChat: "Chat (Text)",
         lmsMaxTurnsLabel: "Max tool turns",
         lmsSerialLabel: "Single-GPU serial queue",
-        lmsSerialNote: "Runs local LM Studio tasks one at a time to protect 16GB VRAM from OOM crashes.",
+        lmsSerialNote: "Runs local LM Studio tasks one at a time to avoid local VRAM out-of-memory crashes.",
         lmsAutoStartLabel: "Auto-start local server (via lms)",
-        lmsAutoStartNote: "Automatically runs lms server start when localhost LM Studio is offline.",
+        lmsAutoStartNote: "Runs lms server start when you click Detect models or dispatch a task while localhost LM Studio is offline.",
         lmsDetectOk: (n) => (n ? `Detected ${n} loaded LM Studio model${n === 1 ? "" : "s"}` : "LM Studio reachable, but no models are loaded"),
         lmsAutoStartOk: (n) => (n ? `Auto-started LM Studio & detected ${n} model${n === 1 ? "" : "s"}` : "Auto-started LM Studio (0 models loaded)"),
         lmsDetectErr: "LM Studio check failed: ",
-        lmsPortBlockedHint: "Port blocked by OS (EACCES); try another port like http://127.0.0.1:12340/v1 — ",
+        lmsPortBlockedHint: "Port blocked by OS (EACCES). Try another port like http://127.0.0.1:12340/v1. ",
         badgeDsh: "DSH",
         badgeLms: "LM Studio",
         modelPreset: "Model preset",
@@ -1368,7 +1371,7 @@
         dshCatalogLoading: "Loading...",
         dshCatalogNotLoaded: "Not loaded",
         dshCatalogSummary: (active, total, models) => `${active}/${total} active · ${models} model${models === 1 ? "" : "s"}`,
-        dshCatalogFailed: "Discovery failed",
+        dshCatalogFailed: "Discovery failed · Check DSH path and retry",
         dshCatalogLoadedToast: (active, models) => `Loaded ${active} active provider${active === 1 ? "" : "s"} and ${models} model${models === 1 ? "" : "s"}`,
         dshCatalogErrToast: "DSH catalog load failed: ",
         groupActiveProviders: "Active providers",
@@ -1381,9 +1384,9 @@
         dshBinLabel: "DSH executable path",
         dshHomeLabel: "Isolated DSH home directory",
         apiKeyLabel: "DeepSeek API key",
-        clearBtn: "Clear",
-        apiKeyNote: "Automatically writes DEEPSEEK_API_KEY into the isolated DSH home .env file and clears this box after saving.",
-        apiKeyPlaceholderNew: "Paste sk-... to configure automatically",
+        clearBtn: "Remove key",
+        apiKeyNote: "Writes DEEPSEEK_API_KEY to the isolated .env file as soon as you enter 8+ characters (no Save needed), then clears this box. Removing the key deletes it from .env immediately.",
+        apiKeyPlaceholderNew: "Paste sk-... to save automatically",
         apiKeyPlaceholderReplace: "Enter a new key to replace existing .env key",
         apiKeyNotConfigured: "Not configured",
         apiKeyConfigured: "Configured",
@@ -1394,9 +1397,9 @@
         filterAll: "All",
         filterRunning: "Active",
         filterDone: "Finished",
-        refreshBtn: "Refresh",
+        refreshBtn: "Refresh tasks",
         emptyTitle: "No delegated tasks yet",
-        emptyCopy: "Tasks dispatched from Antigravity to DeepSeek or LM Studio via run_dsh_task or dispatch_dsh_task appear here with live status and logs.",
+        emptyCopy: "When Antigravity delegates a coding task to DeepSeek or LM Studio, its progress and logs appear here.",
         emptyMatchTitle: "No matching tasks",
         emptyMatchCopy: "Switch the filter above to inspect tasks in other states.",
         statusReady: "Ready",
@@ -1406,23 +1409,24 @@
         statusSavedWithKey: "Configuration and API key saved",
         statusPreview: "Standalone preview",
         statusPreviewSaved: "Preview saved locally",
-        statusKeyAuto: "Auto-configuring API key...",
-        statusKeyConfiguring: "Configuring API key...",
-        statusKeyConfigured: "API key configured in .env",
-        statusKeyConfiguredPreview: "API key configured automatically",
+        statusKeyAuto: "Saving API key to .env...",
+        statusKeyConfiguring: "Writing API key to .env...",
+        statusKeyConfigured: "API key saved to .env",
+        statusKeyConfiguredPreview: "API key saved automatically",
         statusKeyCleared: "API key removed from .env",
-        statusKeyClearedPreview: "API key cleared",
+        statusKeyClearedPreview: "API key removed",
         coopOn: "Active",
         coopOff: "Paused",
-        statusCoopOn: "Co-Op delegation enabled",
-        statusCoopOff: "Co-Op delegation paused",
+        statusCoopOn: "Delegation active for new tasks",
+        statusCoopOff: "Delegation paused for new tasks (running tasks continue)",
         errToggle: "Toggle failed: ",
         errLoad: "Load failed: ",
         errSave: "Save failed: ",
-        errCancel: "Cancel failed: ",
-        errKeySetup: "API key setup failed: ",
-        errClear: "Clear failed: ",
+        errCancel: "Stop failed: ",
+        errKeySetup: "API key save failed: ",
+        errClear: "Remove key failed: ",
         errInit: "Init error: ",
+        stopBtn: "Stop",
         cancelBtn: "Cancel",
         viewOutputLog: "View output log",
         viewErrorOutput: "View error output",
@@ -1435,14 +1439,13 @@
         stateTimedOut: "Timed out",
         stateUnknown: "Unknown",
         exitPrefix: (code) => `exit ${code}, `,
-        taskCount: (total, running) =>
-          running ? `${running} running, ${total} total` : `${total} task${total === 1 ? "" : "s"}`,
+        taskCount: (total, active) =>
+          active ? `${active} active, ${total} total` : `${total} task${total === 1 ? "" : "s"}`,
       },
       zh: {
         plannerRole: "规划器",
         configHeading: "执行器配置",
-        runtimePatch: "运行期补丁",
-        configDesc: "配置 Antigravity 委派任务时默认使用的 Subagent 后端（DeepSeek Harness 或本地 LM Studio）、模型与运行参数。",
+        coopSwitchTitle: "暂停或恢复新任务委派（不影响运行中任务）",
         backendLabel: "执行器后端",
         backendDeepseek: "DeepSeek (DSH)",
         backendLmstudio: "LM Studio (本地)",
@@ -1460,13 +1463,13 @@
         lmsModeChat: "Chat（纯文本）",
         lmsMaxTurnsLabel: "最大工具轮次",
         lmsSerialLabel: "单卡串行队列",
-        lmsSerialNote: "本地 LM Studio 任务按顺序逐个执行，防止 16GB 显存并发爆显存。",
+        lmsSerialNote: "本地 LM Studio 任务按顺序逐个执行，防止本地显存不足（OOM）崩溃。",
         lmsAutoStartLabel: "自动启动本地服务器（via lms）",
-        lmsAutoStartNote: "检测到本机 LM Studio 服务未启动时，自动执行 lms server start 拉起服务。",
+        lmsAutoStartNote: "点击“检测模型”或派发任务时，若本机 LM Studio 未启动则自动执行 lms server start。",
         lmsDetectOk: (n) => (n ? `已检测到 ${n} 个已加载模型` : "LM Studio 可连接，但当前未加载任何模型"),
         lmsAutoStartOk: (n) => (n ? `已自动启动 LM Studio 并检测到 ${n} 个模型` : "已自动启动 LM Studio（当前未加载模型）"),
         lmsDetectErr: "LM Studio 检测失败：",
-        lmsPortBlockedHint: "端口被系统保留（EACCES），请改用其他端口如 http://127.0.0.1:12340/v1 — ",
+        lmsPortBlockedHint: "端口被系统保留（EACCES），请改用其他端口如 http://127.0.0.1:12340/v1。",
         badgeDsh: "DSH",
         badgeLms: "LM Studio",
         modelPreset: "模型预设",
@@ -1476,7 +1479,7 @@
         dshCatalogLoading: "读取中...",
         dshCatalogNotLoaded: "未读取",
         dshCatalogSummary: (active, total, models) => `${active}/${total} 已就绪 · ${models} 个模型`,
-        dshCatalogFailed: "读取失败",
+        dshCatalogFailed: "读取失败 · 检查 DSH 路径后重试",
         dshCatalogLoadedToast: (active, models) => `已加载 ${active} 个就绪服务商、${models} 个模型`,
         dshCatalogErrToast: "读取 DSH 目录失败：",
         groupActiveProviders: "已就绪服务商",
@@ -1489,22 +1492,22 @@
         dshBinLabel: "DSH 可执行文件路径",
         dshHomeLabel: "隔离的 DSH 主目录",
         apiKeyLabel: "DeepSeek API 密钥",
-        clearBtn: "清除",
-        apiKeyNote: "输入后自动将 DEEPSEEK_API_KEY 写入隔离主目录的 .env 文件，并在保存后清空此输入框。",
-        apiKeyPlaceholderNew: "粘贴 sk-... 自动完成配置",
+        clearBtn: "删除密钥",
+        apiKeyNote: "输入满 8 位后自动写入隔离 .env（无需点保存），写入后清空此框。点击“删除密钥”会立刻从 .env 永久删除。",
+        apiKeyPlaceholderNew: "粘贴 sk-... 自动保存",
         apiKeyPlaceholderReplace: "输入新密钥以替换当前 .env 中的密钥",
         apiKeyNotConfigured: "未配置",
         apiKeyConfigured: "已配置",
         apiKeyEnvSuffix: " (环境变量)",
         saveBtn: "保存配置",
-        footnote: "配置保存在本地 MCP 服务中，对后续 DeepSeek 或 LM Studio 子代理调用立即生效。按 Ctrl+S 快捷保存。",
+        footnote: "配置保存在本地 MCP 服务中，对后续 DeepSeek 或 LM Studio 子代理任务立即生效。按 Ctrl+S 快捷保存。",
         tasksHeading: "任务监控",
         filterAll: "全部",
         filterRunning: "进行中",
         filterDone: "已结束",
-        refreshBtn: "刷新",
+        refreshBtn: "刷新任务",
         emptyTitle: "暂无委派任务",
-        emptyCopy: "通过 run_dsh_task 或 dispatch_dsh_task 委派给 DeepSeek 或 LM Studio 的任务会在此实时显示状态与日志。",
+        emptyCopy: "当 Antigravity 委派任务给 DeepSeek 或 LM Studio 时，会在此显示进度与日志。",
         emptyMatchTitle: "暂无匹配任务",
         emptyMatchCopy: "切换上方筛选条件以查看其他状态的任务。",
         statusReady: "就绪",
@@ -1514,23 +1517,24 @@
         statusSavedWithKey: "配置与 API 密钥已保存",
         statusPreview: "独立预览模式",
         statusPreviewSaved: "预览配置已本地保存",
-        statusKeyAuto: "正在自动配置 API 密钥...",
-        statusKeyConfiguring: "正在写入 API 密钥...",
-        statusKeyConfigured: "API 密钥已自动写入 .env",
-        statusKeyConfiguredPreview: "API 密钥已自动配置",
-        statusKeyCleared: "API 密钥已从 .env 清除",
-        statusKeyClearedPreview: "API 密钥已清除",
+        statusKeyAuto: "正在自动写入 API 密钥...",
+        statusKeyConfiguring: "正在写入 .env...",
+        statusKeyConfigured: "API 密钥已写入 .env",
+        statusKeyConfiguredPreview: "API 密钥已自动保存",
+        statusKeyCleared: "API 密钥已从 .env 永久删除",
+        statusKeyClearedPreview: "API 密钥已删除",
         coopOn: "已开启",
         coopOff: "已暂停",
-        statusCoopOn: "已开启 Co-Op 委派",
-        statusCoopOff: "已关闭 Co-Op 委派",
+        statusCoopOn: "已开启新任务委派",
+        statusCoopOff: "已暂停新任务委派（运行中任务不受影响）",
         errToggle: "切换失败：",
         errLoad: "加载失败：",
         errSave: "保存失败：",
-        errCancel: "取消失败：",
-        errKeySetup: "API 密钥配置失败：",
-        errClear: "清除失败：",
+        errCancel: "终止失败：",
+        errKeySetup: "API 密钥写入失败：",
+        errClear: "删除密钥失败：",
         errInit: "初始化失败：",
+        stopBtn: "终止",
         cancelBtn: "取消",
         viewOutputLog: "查看输出日志",
         viewErrorOutput: "查看错误输出",
@@ -1543,7 +1547,7 @@
         stateTimedOut: "已超时",
         stateUnknown: "未知",
         exitPrefix: (code) => `退出码 ${code}，`,
-        taskCount: (total, running) => (running ? `${running} 运行中，共 ${total} 个` : `${total} 个任务`),
+        taskCount: (total, active) => (active ? `${active} 进行中，共 ${total} 个` : `${total} 个任务`),
       },
     };
 
@@ -1653,6 +1657,7 @@
       taskList: document.getElementById("taskList"),
       taskCount: document.getElementById("taskCount"),
       activeModelSummary: document.getElementById("activeModelSummary"),
+      coopSwitch: document.getElementById("coopSwitch"),
       coopEnabledToggle: document.getElementById("coopEnabledToggle"),
       coopSwitchLabel: document.getElementById("coopSwitchLabel"),
       presetRadios: Array.from(document.querySelectorAll('input[name="modelPreset"]')),
@@ -1751,6 +1756,7 @@
         if (typeof val === "string") node.textContent = val;
       }
       renderCoopToggle(coopEnabled);
+      if (el.coopSwitch) el.coopSwitch.title = t("coopSwitchTitle");
       renderApiKeyStatus(latestApiKeyStatus);
       renderDshCatalogStatus();
       renderDshProviderAndModelPickers();
@@ -1811,7 +1817,7 @@
         el.dshCatalogStatus.className = "key-status configured";
         label.textContent = t("dshCatalogSummary")(activeCount, list.length, modelCount);
       } else {
-        el.dshCatalogStatus.className = "key-status";
+        el.dshCatalogStatus.className = "key-status error";
         label.textContent = t("dshCatalogFailed");
       }
       el.dshCatalogStatus.appendChild(dot);
@@ -2389,7 +2395,7 @@
           const cancelBtn = document.createElement("button");
           cancelBtn.type = "button";
           cancelBtn.className = "btn-text danger";
-          cancelBtn.textContent = t("cancelBtn");
+          cancelBtn.textContent = item.status === "running" ? t("stopBtn") : t("cancelBtn");
           cancelBtn.onclick = () => cancelTask(item.id);
           controls.appendChild(cancelBtn);
         }
@@ -2670,8 +2676,21 @@
       }
     }
 
+    async function refreshTasks() {
+      if (!isEmbedded) {
+        renderTasks(latestTasks);
+        return;
+      }
+      try {
+        const res = await sendRequest("tools/call", { name: "app_get_state", arguments: {} });
+        if (res && res.structuredContent) renderState(res.structuredContent, true);
+      } catch (err) {
+        setStatus(t("errLoad") + err.message, "err");
+      }
+    }
+
     el.saveBtn.addEventListener("click", saveSettings);
-    el.refreshBtn.addEventListener("click", loadState);
+    el.refreshBtn.addEventListener("click", refreshTasks);
 
     window.addEventListener("keydown", (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
@@ -2760,7 +2779,7 @@
 
       try {
         const initRes = await sendRequest("ui/initialize", {
-          appInfo: { name: "Deepseek Co-Op", version: "0.3.0" },
+          appInfo: { name: "Deepseek Co-Op", version: "0.3.1" },
           appCapabilities: { availableDisplayModes: ["inline"] },
           protocolVersion: "2026-01-26",
         });
