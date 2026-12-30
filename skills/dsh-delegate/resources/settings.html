@@ -534,6 +534,11 @@
       cursor: not-allowed;
     }
 
+    .check-row[hidden],
+    .field-note[hidden] {
+      display: none;
+    }
+
     .check-row {
       display: flex;
       align-items: flex-start;
@@ -746,12 +751,69 @@
       color: var(--text-primary);
     }
 
+    .btn-text:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-text.accent {
+      color: var(--accent);
+    }
+
+    .btn-text.accent:hover:not(:disabled) {
+      background: var(--accent-soft);
+    }
+
     .btn-text.danger {
       color: var(--status-err);
     }
 
-    .btn-text.danger:hover {
+    .btn-text.danger:hover:not(:disabled) {
       background: var(--status-err-bg);
+    }
+
+    .btn-text.danger.confirming {
+      background: var(--status-err-bg);
+      font-weight: 600;
+    }
+
+    .worktree-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+    }
+
+    .worktree-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .worktree-badge {
+      font-family: var(--font-code);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .worktree-meta {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+
+    .worktree-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
     }
 
     .footnote {
@@ -1049,7 +1111,7 @@
           <circle cx="73" cy="81" r="2.8" fill="#FFFFFF" />
         </svg>
         <h1 class="brand-title">Deepseek Co-Op</h1>
-        <span class="brand-version">0.3.1</span>
+        <span class="brand-version">0.3.5</span>
       </div>
 
       <div class="masthead-right">
@@ -1090,7 +1152,7 @@
             <input type="radio" name="backendSelect" id="backendDeepseek" value="deepseek" checked />
             <label for="backendDeepseek" data-i18n="backendDeepseek">DeepSeek (DSH)</label>
             <input type="radio" name="backendSelect" id="backendLmstudio" value="lmstudio" />
-            <label for="backendLmstudio" data-i18n="backendLmstudio">LM Studio (Local)</label>
+            <label for="backendLmstudio" data-i18n="backendLmstudio">OpenAI-Compatible</label>
           </div>
         </div>
 
@@ -1196,16 +1258,30 @@
         </div>
 
         <div id="lmstudioSection" class="backend-panel" hidden>
+          <label class="field">
+            <span class="field-label" data-i18n="lmsPresetLabel">Endpoint preset</span>
+            <select id="lmstudioPreset">
+              <option value="lmstudio" data-i18n="presetLmstudio">LM Studio (Local · 1234)</option>
+              <option value="ollama" data-i18n="presetOllama">Ollama (Local · 11434)</option>
+              <option value="vllm" data-i18n="presetVllm">vLLM / llama.cpp (Local · 8000)</option>
+              <option value="openrouter" data-i18n="presetOpenrouter">OpenRouter</option>
+              <option value="siliconflow" data-i18n="presetSiliconflow">SiliconFlow</option>
+              <option value="deepseek-api" data-i18n="presetDeepseekApi">DeepSeek API</option>
+              <option value="openai" data-i18n="presetOpenai">OpenAI</option>
+              <option value="custom" data-i18n="presetCustomEndpoint">Custom endpoint</option>
+            </select>
+          </label>
+
           <div class="field">
             <div class="field-head">
-              <label class="field-label" for="lmstudioBaseUrl" data-i18n="lmsBaseUrlLabel">LM Studio API Base URL</label>
+              <label class="field-label" for="lmstudioBaseUrl" data-i18n="lmsBaseUrlLabel">API Base URL</label>
               <div class="key-meta">
                 <span id="lmsConnStatus" class="key-status">
                   <span class="state-dot"></span>
                   <span>Not checked</span>
                 </span>
                 <button id="fetchLmsModelsBtn" class="btn-secondary" type="button" data-i18n="detectModelsBtn">
-                  Detect models
+                  Fetch models
                 </button>
               </div>
             </div>
@@ -1221,28 +1297,52 @@
 
           <div class="field-grid">
             <label class="field">
-              <span class="field-label" data-i18n="lmsPickerLabel">Loaded model picker</span>
+              <span class="field-label" data-i18n="lmsPickerLabel">Available models</span>
               <select id="lmstudioModelSelect" class="is-code">
-                <option value="">Auto (first loaded model)</option>
+                <option value="">Auto (first available model)</option>
               </select>
             </label>
             <label class="field">
-              <span class="field-label" data-i18n="lmsModelIdLabel">LM Studio Model ID</span>
+              <span class="field-label" data-i18n="lmsModelIdLabel">Model ID</span>
               <input
                 id="lmstudioModel"
                 class="is-code"
                 type="text"
-                placeholder="Auto (first loaded model)"
+                placeholder="Auto (first available model)"
                 autocomplete="off"
                 spellcheck="false"
               />
             </label>
           </div>
 
+          <div class="field">
+            <div class="field-head">
+              <label class="field-label" for="lmstudioApiKeyInput" data-i18n="lmsApiKeyLabel">API key (optional for local servers)</label>
+              <div class="key-meta">
+                <span id="lmsApiKeyStatus" class="key-status">
+                  <span class="state-dot"></span>
+                  <span>Not configured</span>
+                </span>
+                <button id="clearLmsApiKeyBtn" class="btn-text danger" type="button" data-i18n="clearBtn" hidden>Remove key</button>
+              </div>
+            </div>
+            <input
+              id="lmstudioApiKeyInput"
+              class="is-code"
+              type="password"
+              placeholder="Paste Bearer API key to save automatically"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <p class="field-note" data-i18n="lmsApiKeyNote">
+              Saved to plugin .lmstudio.env once you enter 8+ characters (no Save needed), then cleared from this box. Removing deletes it immediately.
+            </p>
+          </div>
+
           <div class="field-grid">
             <div class="field">
               <span class="field-label" data-i18n="lmsModeLabel">Execution mode</span>
-              <div class="segmented segmented-two" role="radiogroup" aria-label="LM Studio execution mode">
+              <div class="segmented segmented-two" role="radiogroup" aria-label="OpenAI-compatible execution mode">
                 <input type="radio" name="lmstudioMode" id="lmsModeAgent" value="agent" checked />
                 <label for="lmsModeAgent" data-i18n="lmsModeAgent">Agent (Tools)</label>
                 <input type="radio" name="lmstudioMode" id="lmsModeChat" value="chat" />
@@ -1255,25 +1355,29 @@
             </label>
           </div>
 
-          <label class="check-row" for="lmstudioSerialQueue">
+          <label id="lmsSerialQueueRow" class="check-row" for="lmstudioSerialQueue">
             <input id="lmstudioSerialQueue" type="checkbox" checked />
             <span class="check-copy">
               <span class="check-title" data-i18n="lmsSerialLabel">Single-GPU serial queue</span>
               <span class="field-note" data-i18n="lmsSerialNote">
-                Runs local LM Studio tasks one at a time to avoid local VRAM out-of-memory crashes.
+                Runs local tasks one at a time to avoid GPU out-of-memory crashes.
               </span>
             </span>
           </label>
 
-          <label class="check-row" for="lmstudioAutoStart">
+          <label id="lmsAutoStartRow" class="check-row" for="lmstudioAutoStart">
             <input id="lmstudioAutoStart" type="checkbox" checked />
             <span class="check-copy">
               <span class="check-title" data-i18n="lmsAutoStartLabel">Auto-start local server (via lms)</span>
               <span class="field-note" data-i18n="lmsAutoStartNote">
-                Runs lms server start when you click Detect models or dispatch a task while localhost LM Studio is offline.
+                Runs lms server start when you click Fetch models or dispatch a task while localhost LM Studio is offline.
               </span>
             </span>
           </label>
+
+          <p id="lmsRemoteHint" class="field-note" data-i18n="lmsRemoteHint" hidden>
+            Remote endpoint detected. Tasks run concurrently without local server auto-start.
+          </p>
         </div>
 
         <div class="divider"></div>
@@ -1281,6 +1385,16 @@
         <label class="field">
           <span class="field-label" data-i18n="timeoutLabel">Timeout (seconds)</span>
           <input id="timeoutSeconds" type="number" min="30" max="1800" step="30" />
+        </label>
+
+        <label class="check-row" for="defaultWorktree">
+          <input id="defaultWorktree" type="checkbox" />
+          <span class="check-copy">
+            <span class="check-title" data-i18n="defaultWorktreeLabel">Isolate tasks in Git worktree by default</span>
+            <span class="field-note" data-i18n="defaultWorktreeNote">
+              Runs each new task on a temporary coop/&lt;taskId&gt; branch outside your working tree so you can keep editing. Requires a Git repo with at least one commit; merge or discard in Task monitor after review.
+            </span>
+          </span>
         </label>
       </div>
 
@@ -1290,7 +1404,7 @@
       </div>
 
       <p class="footnote" data-i18n="footnote">
-        Saved to the local MCP server and applied immediately to new DeepSeek or LM Studio subagent tasks. Press Ctrl+S to save.
+        Saved to the local MCP server and applied immediately to new DeepSeek or OpenAI-compatible tasks. Press Ctrl+S to save.
       </p>
     </section>
 
@@ -1316,7 +1430,7 @@
         <div class="empty-state">
           <p class="empty-title" data-i18n="emptyTitle">No delegated tasks yet</p>
           <p class="empty-copy" data-i18n="emptyCopy">
-            When Antigravity delegates a coding task to DeepSeek or LM Studio, its progress and logs appear here.
+            When Antigravity delegates a coding task to DeepSeek or an OpenAI-compatible backend, its progress and logs appear here.
           </p>
         </div>
       </div>
@@ -1329,9 +1443,32 @@
     let savedSnapshot = null;
     let latestTasks = [];
     let latestApiKeyStatus = { configured: false, masked: "", source: "none" };
+    let latestLmsApiKeyStatus = { configured: false, masked: "", source: "none" };
+    const confirmDiscardDeadlines = new Map();
+    const busyWorktreeIds = new Set();
     let activeFilter = "all";
     let pollTimer = null;
     const isEmbedded = window.parent !== window;
+
+    const LMS_PRESETS = {
+      lmstudio: "http://127.0.0.1:1234/v1",
+      ollama: "http://127.0.0.1:11434/v1",
+      vllm: "http://127.0.0.1:8000/v1",
+      openrouter: "https://openrouter.ai/api/v1",
+      siliconflow: "https://api.siliconflow.cn/v1",
+      "deepseek-api": "https://api.deepseek.com/v1",
+      openai: "https://api.openai.com/v1",
+    };
+
+    const PRESET_ROUTE_NAMES = {
+      lmstudio: "LM Studio",
+      ollama: "Ollama",
+      vllm: "vLLM",
+      openrouter: "OpenRouter",
+      siliconflow: "SiliconFlow",
+      "deepseek-api": "DeepSeek API",
+      openai: "OpenAI",
+    };
 
     const I18N = {
       en: {
@@ -1340,30 +1477,46 @@
         coopSwitchTitle: "Pause or resume new task delegation (running tasks continue)",
         backendLabel: "Executor backend",
         backendDeepseek: "DeepSeek (DSH)",
-        backendLmstudio: "LM Studio (Local)",
-        lmsBaseUrlLabel: "LM Studio API Base URL",
-        detectModelsBtn: "Detect models",
-        lmsDetecting: "Detecting...",
+        backendLmstudio: "OpenAI-Compatible",
+        lmsPresetLabel: "Endpoint preset",
+        presetLmstudio: "LM Studio (Local · 1234)",
+        presetOllama: "Ollama (Local · 11434)",
+        presetVllm: "vLLM / llama.cpp (Local · 8000)",
+        presetOpenrouter: "OpenRouter",
+        presetSiliconflow: "SiliconFlow",
+        presetDeepseekApi: "DeepSeek API",
+        presetOpenai: "OpenAI",
+        presetCustomEndpoint: "Custom endpoint",
+        lmsBaseUrlLabel: "API Base URL",
+        detectModelsBtn: "Fetch models",
+        lmsDetecting: "Fetching...",
         lmsNotChecked: "Not checked",
-        lmsOffline: "Offline",
-        lmsConnectedCount: (n) => (n ? `Connected · ${n} model${n === 1 ? "" : "s"}` : "Connected · 0 loaded"),
-        lmsAutoModelOption: "Auto (first loaded model)",
-        lmsPickerLabel: "Loaded model picker",
-        lmsModelIdLabel: "LM Studio Model ID",
+        lmsOffline: "Unreachable",
+        lmsConnectedCount: (n) => (n ? `Connected · ${n} model${n === 1 ? "" : "s"}` : "Connected · 0 models"),
+        lmsAutoModelOption: "Auto (first available model)",
+        lmsPickerLabel: "Available models",
+        lmsModelIdLabel: "Model ID",
+        lmsApiKeyLabel: "API key (optional for local servers)",
+        lmsApiKeyNote: "Saved to plugin .lmstudio.env once you enter 8+ characters (no Save needed), then cleared from this box. Removing deletes it immediately.",
+        lmsApiKeyPlaceholderNew: "Paste Bearer API key to save automatically",
+        lmsApiKeyPlaceholderReplace: "Enter a new key to replace existing key",
         lmsModeLabel: "Execution mode",
         lmsModeAgent: "Agent (Tools)",
         lmsModeChat: "Chat (Text)",
         lmsMaxTurnsLabel: "Max tool turns",
         lmsSerialLabel: "Single-GPU serial queue",
-        lmsSerialNote: "Runs local LM Studio tasks one at a time to avoid local VRAM out-of-memory crashes.",
+        lmsSerialNote: "Runs local tasks one at a time to avoid GPU out-of-memory crashes.",
         lmsAutoStartLabel: "Auto-start local server (via lms)",
-        lmsAutoStartNote: "Runs lms server start when you click Detect models or dispatch a task while localhost LM Studio is offline.",
-        lmsDetectOk: (n) => (n ? `Detected ${n} loaded LM Studio model${n === 1 ? "" : "s"}` : "LM Studio reachable, but no models are loaded"),
-        lmsAutoStartOk: (n) => (n ? `Auto-started LM Studio & detected ${n} model${n === 1 ? "" : "s"}` : "Auto-started LM Studio (0 models loaded)"),
-        lmsDetectErr: "LM Studio check failed: ",
+        lmsAutoStartNote: "Runs lms server start when you click Fetch models or dispatch a task while localhost LM Studio is offline.",
+        lmsRemoteHint: "Remote endpoint detected. Tasks run concurrently without local server auto-start.",
+        lmsDetectOk: (n) => (n ? `Fetched ${n} model${n === 1 ? "" : "s"} from endpoint` : "Endpoint reachable, but no models are listed"),
+        lmsAutoStartOk: (n) => (n ? `Auto-started LM Studio & fetched ${n} model${n === 1 ? "" : "s"}` : "Auto-started LM Studio (0 models listed)"),
+        lmsDetectErr: "Endpoint check failed: ",
         lmsPortBlockedHint: "Port blocked by OS (EACCES). Try another port like http://127.0.0.1:12340/v1. ",
+        defaultWorktreeLabel: "Isolate tasks in Git worktree by default",
+        defaultWorktreeNote: "Runs each new task on a temporary coop/<taskId> branch outside your working tree so you can keep editing. Requires a Git repo with at least one commit; merge or discard in Task monitor after review.",
         badgeDsh: "DSH",
-        badgeLms: "LM Studio",
+        badgeLms: "OpenAI API",
         modelPreset: "Model preset",
         presetCustom: "Custom",
         dshCatalogLabel: "Provider & model catalog",
@@ -1392,14 +1545,14 @@
         apiKeyConfigured: "Configured",
         apiKeyEnvSuffix: " (env)",
         saveBtn: "Save configuration",
-        footnote: "Saved to the local MCP server and applied immediately to new DeepSeek or LM Studio subagent tasks. Press Ctrl+S to save.",
+        footnote: "Saved to the local MCP server and applied immediately to new DeepSeek or OpenAI-compatible tasks. Press Ctrl+S to save.",
         tasksHeading: "Task monitor",
         filterAll: "All",
         filterRunning: "Active",
         filterDone: "Finished",
         refreshBtn: "Refresh tasks",
         emptyTitle: "No delegated tasks yet",
-        emptyCopy: "When Antigravity delegates a coding task to DeepSeek or LM Studio, its progress and logs appear here.",
+        emptyCopy: "When Antigravity delegates a coding task to DeepSeek or an OpenAI-compatible backend, its progress and logs appear here.",
         emptyMatchTitle: "No matching tasks",
         emptyMatchCopy: "Switch the filter above to inspect tasks in other states.",
         statusReady: "Ready",
@@ -1415,6 +1568,10 @@
         statusKeyConfiguredPreview: "API key saved automatically",
         statusKeyCleared: "API key removed from .env",
         statusKeyClearedPreview: "API key removed",
+        statusLmsKeyAuto: "Saving API key to .lmstudio.env...",
+        statusLmsKeyConfiguring: "Writing API key to .lmstudio.env...",
+        statusLmsKeyConfigured: "API key saved to .lmstudio.env",
+        statusLmsKeyCleared: "API key removed from .lmstudio.env",
         coopOn: "Active",
         coopOff: "Paused",
         statusCoopOn: "Delegation active for new tasks",
@@ -1430,6 +1587,24 @@
         cancelBtn: "Cancel",
         viewOutputLog: "View output log",
         viewErrorOutput: "View error output",
+        viewDiffSummary: "View diff summary",
+        wtStateActive: "Isolated · running",
+        wtStateMerged: "Merged · cleaned up",
+        wtStateDiscarded: "Discarded · cleaned up",
+        wtNoChanges: "No file changes",
+        wtSummaryCount: (files, commits) => {
+          const f = `${files} file${files === 1 ? "" : "s"} changed`;
+          return commits > 0 ? `${f}, ${commits} commit${commits === 1 ? "" : "s"}` : f;
+        },
+        wtMergeBtn: "Merge into repo",
+        wtMergingBtn: "Merging...",
+        wtDiscardBtn: "Discard worktree",
+        wtConfirmDiscardBtn: "Confirm discard",
+        wtDiscardTitle: "Deletes the temporary branch and all unmerged changes in this worktree",
+        wtDiscardingBtn: "Discarding...",
+        wtCleanupBtn: "Clean up worktree",
+        wtMergeErr: "Worktree merge failed: ",
+        wtDiscardErr: "Worktree discard failed: ",
         noPromptPreview: "(No prompt preview)",
         stateRunning: "Running",
         stateQueued: "Queued",
@@ -1448,30 +1623,46 @@
         coopSwitchTitle: "暂停或恢复新任务委派（不影响运行中任务）",
         backendLabel: "执行器后端",
         backendDeepseek: "DeepSeek (DSH)",
-        backendLmstudio: "LM Studio (本地)",
-        lmsBaseUrlLabel: "LM Studio API 地址",
-        detectModelsBtn: "检测模型",
-        lmsDetecting: "检测中...",
+        backendLmstudio: "OpenAI 兼容接口",
+        lmsPresetLabel: "接口预设",
+        presetLmstudio: "LM Studio（本地 · 1234）",
+        presetOllama: "Ollama（本地 · 11434）",
+        presetVllm: "vLLM / llama.cpp（本地 · 8000）",
+        presetOpenrouter: "OpenRouter",
+        presetSiliconflow: "硅基流动 (SiliconFlow)",
+        presetDeepseekApi: "DeepSeek API",
+        presetOpenai: "OpenAI",
+        presetCustomEndpoint: "自定义接口",
+        lmsBaseUrlLabel: "API 地址",
+        detectModelsBtn: "获取模型",
+        lmsDetecting: "获取中...",
         lmsNotChecked: "未检测",
-        lmsOffline: "未连接",
-        lmsConnectedCount: (n) => (n ? `已连接 · ${n} 个模型` : "已连接 · 0 个已加载"),
-        lmsAutoModelOption: "自动（首个已加载模型）",
-        lmsPickerLabel: "已加载模型列表",
-        lmsModelIdLabel: "LM Studio 模型 ID",
+        lmsOffline: "连接失败",
+        lmsConnectedCount: (n) => (n ? `已连接 · ${n} 个模型` : "已连接 · 0 个模型"),
+        lmsAutoModelOption: "自动（首个可用模型）",
+        lmsPickerLabel: "可用模型列表",
+        lmsModelIdLabel: "模型 ID",
+        lmsApiKeyLabel: "API 密钥（本地服务可留空）",
+        lmsApiKeyNote: "输入满 8 位后自动写入插件 .lmstudio.env（无需点保存），写入后清空此框。点击“删除密钥”会立刻永久删除。",
+        lmsApiKeyPlaceholderNew: "粘贴 Bearer API 密钥以自动保存",
+        lmsApiKeyPlaceholderReplace: "输入新密钥以替换当前密钥",
         lmsModeLabel: "执行模式",
         lmsModeAgent: "Agent（读写工具）",
         lmsModeChat: "Chat（纯文本）",
         lmsMaxTurnsLabel: "最大工具轮次",
         lmsSerialLabel: "单卡串行队列",
-        lmsSerialNote: "本地 LM Studio 任务按顺序逐个执行，防止本地显存不足（OOM）崩溃。",
-        lmsAutoStartLabel: "自动启动本地服务器（via lms）",
-        lmsAutoStartNote: "点击“检测模型”或派发任务时，若本机 LM Studio 未启动则自动执行 lms server start。",
-        lmsDetectOk: (n) => (n ? `已检测到 ${n} 个已加载模型` : "LM Studio 可连接，但当前未加载任何模型"),
-        lmsAutoStartOk: (n) => (n ? `已自动启动 LM Studio 并检测到 ${n} 个模型` : "已自动启动 LM Studio（当前未加载模型）"),
-        lmsDetectErr: "LM Studio 检测失败：",
+        lmsSerialNote: "本地任务按顺序逐个执行，防止显存不足（OOM）崩溃。",
+        lmsAutoStartLabel: "自动启动本地服务（via lms）",
+        lmsAutoStartNote: "点击“获取模型”或派发任务时，若本机 LM Studio 未启动则自动执行 lms server start。",
+        lmsRemoteHint: "当前为远程接口，任务将并发执行，且不会尝试启动本地服务。",
+        lmsDetectOk: (n) => (n ? `已从接口获取 ${n} 个模型` : "接口可连接，但未返回可用模型列表"),
+        lmsAutoStartOk: (n) => (n ? `已自动启动 LM Studio 并获取 ${n} 个模型` : "已自动启动 LM Studio（0 个可用模型）"),
+        lmsDetectErr: "接口检测失败：",
         lmsPortBlockedHint: "端口被系统保留（EACCES），请改用其他端口如 http://127.0.0.1:12340/v1。",
+        defaultWorktreeLabel: "默认在 Git Worktree 中隔离执行",
+        defaultWorktreeNote: "每个新任务会在工作区外的临时分支 coop/<任务ID> 上独立修改，不阻塞你继续编辑。仅支持已有提交的 Git 仓库，完成后在任务监控中合并或丢弃改动。",
         badgeDsh: "DSH",
-        badgeLms: "LM Studio",
+        badgeLms: "OpenAI API",
         modelPreset: "模型预设",
         presetCustom: "自定义",
         dshCatalogLabel: "服务商与模型目录",
@@ -1500,14 +1691,14 @@
         apiKeyConfigured: "已配置",
         apiKeyEnvSuffix: " (环境变量)",
         saveBtn: "保存配置",
-        footnote: "配置保存在本地 MCP 服务中，对后续 DeepSeek 或 LM Studio 子代理任务立即生效。按 Ctrl+S 快捷保存。",
+        footnote: "配置保存在本地 MCP 服务中，对后续 DeepSeek 或 OpenAI 兼容后端任务立即生效。按 Ctrl+S 快捷保存。",
         tasksHeading: "任务监控",
         filterAll: "全部",
         filterRunning: "进行中",
         filterDone: "已结束",
         refreshBtn: "刷新任务",
         emptyTitle: "暂无委派任务",
-        emptyCopy: "当 Antigravity 委派任务给 DeepSeek 或 LM Studio 时，会在此显示进度与日志。",
+        emptyCopy: "当 Antigravity 委派任务给 DeepSeek 或 OpenAI 兼容后端时，会在此显示进度与日志。",
         emptyMatchTitle: "暂无匹配任务",
         emptyMatchCopy: "切换上方筛选条件以查看其他状态的任务。",
         statusReady: "就绪",
@@ -1523,6 +1714,10 @@
         statusKeyConfiguredPreview: "API 密钥已自动保存",
         statusKeyCleared: "API 密钥已从 .env 永久删除",
         statusKeyClearedPreview: "API 密钥已删除",
+        statusLmsKeyAuto: "正在写入 .lmstudio.env...",
+        statusLmsKeyConfiguring: "正在保存 API 密钥到 .lmstudio.env...",
+        statusLmsKeyConfigured: "API 密钥已写入 .lmstudio.env",
+        statusLmsKeyCleared: "API 密钥已从 .lmstudio.env 永久删除",
         coopOn: "已开启",
         coopOff: "已暂停",
         statusCoopOn: "已开启新任务委派",
@@ -1538,6 +1733,24 @@
         cancelBtn: "取消",
         viewOutputLog: "查看输出日志",
         viewErrorOutput: "查看错误输出",
+        viewDiffSummary: "查看改动摘要",
+        wtStateActive: "隔离执行中",
+        wtStateMerged: "已合并并清理",
+        wtStateDiscarded: "已丢弃并清理",
+        wtNoChanges: "无文件改动",
+        wtSummaryCount: (files, commits) => {
+          const f = `改动 ${files} 个文件`;
+          return commits > 0 ? `${f} · ${commits} 个提交` : f;
+        },
+        wtMergeBtn: "合并到主工作区",
+        wtMergingBtn: "合并中...",
+        wtDiscardBtn: "丢弃改动",
+        wtConfirmDiscardBtn: "确认丢弃",
+        wtDiscardTitle: "删除临时分支并永久丢弃该 worktree 中的所有未合并改动",
+        wtDiscardingBtn: "清理中...",
+        wtCleanupBtn: "清理临时分支",
+        wtMergeErr: "合并 worktree 失败：",
+        wtDiscardErr: "丢弃 worktree 失败：",
         noPromptPreview: "（无任务摘要）",
         stateRunning: "运行中",
         stateQueued: "排队中",
@@ -1637,17 +1850,25 @@
       modelId: document.getElementById("modelId"),
       provider: document.getElementById("provider"),
       timeoutSeconds: document.getElementById("timeoutSeconds"),
+      defaultWorktree: document.getElementById("defaultWorktree"),
       dshHome: document.getElementById("dshHome"),
       dshBin: document.getElementById("dshBin"),
       apiKeyInput: document.getElementById("apiKeyInput"),
       apiKeyStatus: document.getElementById("apiKeyStatus"),
       clearApiKeyBtn: document.getElementById("clearApiKeyBtn"),
+      lmstudioPreset: document.getElementById("lmstudioPreset"),
       lmstudioBaseUrl: document.getElementById("lmstudioBaseUrl"),
       lmstudioModelSelect: document.getElementById("lmstudioModelSelect"),
       lmstudioModel: document.getElementById("lmstudioModel"),
+      lmstudioApiKeyInput: document.getElementById("lmstudioApiKeyInput"),
+      lmsApiKeyStatus: document.getElementById("lmsApiKeyStatus"),
+      clearLmsApiKeyBtn: document.getElementById("clearLmsApiKeyBtn"),
       lmstudioMaxTurns: document.getElementById("lmstudioMaxTurns"),
       lmstudioSerialQueue: document.getElementById("lmstudioSerialQueue"),
       lmstudioAutoStart: document.getElementById("lmstudioAutoStart"),
+      lmsSerialQueueRow: document.getElementById("lmsSerialQueueRow"),
+      lmsAutoStartRow: document.getElementById("lmsAutoStartRow"),
+      lmsRemoteHint: document.getElementById("lmsRemoteHint"),
       lmsModeRadios: Array.from(document.querySelectorAll('input[name="lmstudioMode"]')),
       lmsConnStatus: document.getElementById("lmsConnStatus"),
       fetchLmsModelsBtn: document.getElementById("fetchLmsModelsBtn"),
@@ -1697,12 +1918,62 @@
       }
     }
 
+    function isLocalUrl(rawUrl) {
+      try {
+        const parsed = new URL((rawUrl || "").trim() || "http://127.0.0.1:1234/v1");
+        const host = parsed.hostname.toLowerCase();
+        return host === "127.0.0.1" || host === "localhost" || host === "::1" || host === "[::1]";
+      } catch {
+        return false;
+      }
+    }
+
+    function canonicalUrlForPreset(rawUrl) {
+      try {
+        const parsed = new URL((rawUrl || "").trim());
+        const host = parsed.hostname.toLowerCase();
+        if (host === "localhost" || host === "::1" || host === "[::1]") {
+          parsed.hostname = "127.0.0.1";
+        }
+        return parsed.toString().replace(/\/+$/, "").toLowerCase();
+      } catch {
+        return (rawUrl || "").trim().replace(/\/+$/, "").toLowerCase();
+      }
+    }
+
+    function detectPresetFromUrl(rawUrl) {
+      const target = canonicalUrlForPreset(rawUrl);
+      for (const [id, url] of Object.entries(LMS_PRESETS)) {
+        if (canonicalUrlForPreset(url) === target) return id;
+      }
+      return "custom";
+    }
+
+    function isKnownNonLmsLocalPort(rawUrl) {
+      const detected = detectPresetFromUrl(rawUrl);
+      return detected === "ollama" || detected === "vllm";
+    }
+
+    function updateLocalRemoteVisibility() {
+      const url = el.lmstudioBaseUrl.value.trim() || "http://127.0.0.1:1234/v1";
+      const preset = el.lmstudioPreset.value || "custom";
+      const local = isLocalUrl(url);
+      el.lmsSerialQueueRow.hidden = !local;
+      el.lmsAutoStartRow.hidden = !(
+        local &&
+        (preset === "lmstudio" || (preset === "custom" && !isKnownNonLmsLocalPort(url)))
+      );
+      el.lmsRemoteHint.hidden = local;
+    }
+
     function formatRouteSummary() {
       if (!coopEnabled) return t("coopOff");
       const backend = getSelectedBackend();
       if (backend === "lmstudio") {
+        const presetId = el.lmstudioPreset.value || detectPresetFromUrl(el.lmstudioBaseUrl.value);
+        const presetName = PRESET_ROUTE_NAMES[presetId] || (isLocalUrl(el.lmstudioBaseUrl.value) ? "LM Studio" : "OpenAI API");
         const lmsModel = el.lmstudioModel.value.trim() || "auto";
-        return `LM Studio · ${lmsModel}`;
+        return `${presetName} · ${lmsModel}`;
       }
       return `DeepSeek · ${el.modelId.value.trim() || "deepseek-flash"}`;
     }
@@ -1758,11 +2029,13 @@
       renderCoopToggle(coopEnabled);
       if (el.coopSwitch) el.coopSwitch.title = t("coopSwitchTitle");
       renderApiKeyStatus(latestApiKeyStatus);
+      renderLmsApiKeyStatus(latestLmsApiKeyStatus);
       renderDshCatalogStatus();
       renderDshProviderAndModelPickers();
       renderLmsProbeStatus();
       renderLmsModelOptions(lmsProbeState.models, el.lmstudioModel.value.trim());
       el.lmstudioModel.placeholder = t("lmsAutoModelOption");
+      updateLocalRemoteVisibility();
       renderTasks(latestTasks);
       if (lastStatusCustomText) {
         el.saveStatus.textContent = lastStatusCustomText;
@@ -1915,18 +2188,22 @@
       renderDshModelOptions(currentProvider, currentModel);
     }
 
+    let dshCatalogRequestSeq = 0;
+
     async function detectDshCatalog(quiet, forceRefresh = false) {
       const dshBin = el.dshBin.value.trim() || "dsh";
       const dshHome = el.dshHome.value.trim();
       const key = `${dshBin}::${dshHome}`;
       if (!forceRefresh && dshCatalogState.loading && dshCatalogState.key === key) return;
 
+      const requestSeq = ++dshCatalogRequestSeq;
       dshCatalogState = { ...dshCatalogState, loading: true, key };
       el.refreshDshCatalogBtn.disabled = true;
       el.refreshDshCatalogBtn.textContent = t("dshCatalogLoading");
       renderDshCatalogStatus();
 
       if (!isEmbedded) {
+        if (requestSeq !== dshCatalogRequestSeq) return;
         dshCatalogState = {
           checked: true,
           loading: false,
@@ -1976,6 +2253,7 @@
           name: "app_list_dsh_catalog",
           arguments: { dshBin, dshHome, forceRefresh },
         });
+        if (requestSeq !== dshCatalogRequestSeq) return;
         const data = res && res.structuredContent;
         const providers = Array.isArray(data?.providers) ? data.providers : [];
         dshCatalogState = {
@@ -2002,13 +2280,16 @@
           }
         }
       } catch (err) {
+        if (requestSeq !== dshCatalogRequestSeq) return;
         dshCatalogState = { checked: true, loading: false, ok: false, providers: [], error: err.message, key };
         renderDshCatalogStatus();
         renderDshProviderAndModelPickers();
         if (!quiet) setStatus(t("dshCatalogErrToast") + err.message, "err");
       } finally {
-        el.refreshDshCatalogBtn.disabled = false;
-        el.refreshDshCatalogBtn.textContent = t("refreshCatalogBtn");
+        if (requestSeq === dshCatalogRequestSeq) {
+          el.refreshDshCatalogBtn.disabled = false;
+          el.refreshDshCatalogBtn.textContent = t("refreshCatalogBtn");
+        }
       }
     }
 
@@ -2018,8 +2299,10 @@
         model: el.modelId.value.trim(),
         provider: el.provider.value.trim(),
         timeoutSeconds: Number(el.timeoutSeconds.value) || 300,
+        defaultWorktree: Boolean(el.defaultWorktree.checked),
         dshHome: el.dshHome.value.trim(),
         dshBin: el.dshBin.value.trim(),
+        lmstudioPreset: el.lmstudioPreset.value || "custom",
         lmstudioBaseUrl: el.lmstudioBaseUrl.value.trim() || "http://127.0.0.1:1234/v1",
         lmstudioModel: el.lmstudioModel.value.trim(),
         lmstudioMode: getSelectedLmsMode(),
@@ -2038,8 +2321,10 @@
         cur.model !== savedSnapshot.model ||
         cur.provider !== savedSnapshot.provider ||
         cur.timeoutSeconds !== savedSnapshot.timeoutSeconds ||
+        cur.defaultWorktree !== savedSnapshot.defaultWorktree ||
         cur.dshHome !== savedSnapshot.dshHome ||
         cur.dshBin !== savedSnapshot.dshBin ||
+        cur.lmstudioPreset !== savedSnapshot.lmstudioPreset ||
         cur.lmstudioBaseUrl !== savedSnapshot.lmstudioBaseUrl ||
         cur.lmstudioModel !== savedSnapshot.lmstudioModel ||
         cur.lmstudioMode !== savedSnapshot.lmstudioMode ||
@@ -2065,7 +2350,7 @@
         el.lmsConnStatus.className = "key-status configured";
         label.textContent = t("lmsConnectedCount")(lmsProbeState.models.length);
       } else {
-        el.lmsConnStatus.className = "key-status";
+        el.lmsConnStatus.className = "key-status error";
         label.textContent = t("lmsOffline");
       }
       el.lmsConnStatus.appendChild(dot);
@@ -2100,6 +2385,8 @@
 
     async function detectLmStudioModels(quiet) {
       const baseUrl = el.lmstudioBaseUrl.value.trim() || "http://127.0.0.1:1234/v1";
+      const providerPreset = el.lmstudioPreset.value || "custom";
+      const allowAutoStart = Boolean(el.lmstudioAutoStart.checked) && !el.lmsAutoStartRow.hidden;
       el.fetchLmsModelsBtn.disabled = true;
       el.fetchLmsModelsBtn.textContent = t("lmsDetecting");
       if (!isEmbedded) {
@@ -2119,7 +2406,7 @@
       try {
         const res = await sendRequest("tools/call", {
           name: "app_list_lmstudio_models",
-          arguments: { baseUrl, autoStart: Boolean(el.lmstudioAutoStart.checked) },
+          arguments: { baseUrl, providerPreset, autoStart: allowAutoStart },
         });
         const data = res && res.structuredContent;
         lmsProbeState = {
@@ -2238,6 +2525,32 @@
     el.fetchLmsModelsBtn.addEventListener("click", () => detectLmStudioModels(false));
     el.lmstudioSerialQueue.addEventListener("change", updateDirtyState);
     el.lmstudioAutoStart.addEventListener("change", updateDirtyState);
+    el.defaultWorktree.addEventListener("change", updateDirtyState);
+
+    el.lmstudioPreset.addEventListener("change", () => {
+      const preset = el.lmstudioPreset.value;
+      if (preset !== "custom" && LMS_PRESETS[preset]) {
+        el.lmstudioBaseUrl.value = LMS_PRESETS[preset];
+      }
+      lmsProbeState = { checked: false, ok: false, models: [], error: "" };
+      renderLmsProbeStatus();
+      renderLmsModelOptions([], el.lmstudioModel.value.trim());
+      updateLocalRemoteVisibility();
+      updateDirtyState();
+      if (preset === "custom") {
+        el.lmstudioBaseUrl.focus();
+        el.lmstudioBaseUrl.select();
+      }
+    });
+
+    el.lmstudioBaseUrl.addEventListener("input", () => {
+      const detected = detectPresetFromUrl(el.lmstudioBaseUrl.value);
+      el.lmstudioPreset.value = detected;
+      lmsProbeState = { checked: false, ok: false, models: [], error: "" };
+      renderLmsProbeStatus();
+      updateLocalRemoteVisibility();
+      updateDirtyState();
+    });
 
     for (const radio of el.presetRadios) {
       radio.addEventListener("change", () => {
@@ -2283,7 +2596,6 @@
       el.timeoutSeconds,
       el.dshHome,
       el.dshBin,
-      el.lmstudioBaseUrl,
       el.lmstudioMaxTurns,
     ]) {
       input.addEventListener("input", updateDirtyState);
@@ -2427,6 +2739,114 @@
         row.appendChild(prompt);
         row.appendChild(sub);
 
+        if (item.worktree && item.worktree.enabled) {
+          const wt = item.worktree;
+          const wtBar = document.createElement("div");
+          wtBar.className = "worktree-bar";
+
+          const wtInfo = document.createElement("div");
+          wtInfo.className = "worktree-info";
+
+          const wtBadge = document.createElement("span");
+          wtBadge.className = "worktree-badge";
+          wtBadge.textContent = wt.branch || "coop/worktree";
+          wtBadge.title = wt.worktreePath || "";
+
+          const wtMeta = document.createElement("span");
+          wtMeta.className = "worktree-meta";
+          const fileCount = Array.isArray(wt.changedFiles) ? wt.changedFiles.length : 0;
+          const commitCount = Number(wt.commitCount) || 0;
+          const hasChanges = fileCount > 0 || commitCount > 0;
+
+          if (wt.state === "active" || isActiveTaskStatus(item.status)) {
+            wtMeta.textContent = t("wtStateActive");
+          } else if (wt.state === "merged") {
+            wtMeta.textContent = t("wtStateMerged");
+          } else if (wt.state === "discarded") {
+            wtMeta.textContent = t("wtStateDiscarded");
+          } else {
+            wtMeta.textContent = hasChanges ? t("wtSummaryCount")(fileCount, commitCount) : t("wtNoChanges");
+          }
+
+          wtInfo.appendChild(wtBadge);
+          wtInfo.appendChild(wtMeta);
+          wtBar.appendChild(wtInfo);
+
+          if (wt.state === "ready" && !isActiveTaskStatus(item.status)) {
+            const wtActions = document.createElement("div");
+            wtActions.className = "worktree-actions";
+            const busy = busyWorktreeIds.has(item.id);
+            const confirmDeadline = confirmDiscardDeadlines.get(item.id) || 0;
+            const awaitingConfirm = confirmDeadline > Date.now();
+            if (!awaitingConfirm && confirmDeadline) {
+              confirmDiscardDeadlines.delete(item.id);
+            }
+
+            if (hasChanges) {
+              const mergeBtn = document.createElement("button");
+              mergeBtn.type = "button";
+              mergeBtn.className = "btn-text accent";
+              mergeBtn.disabled = busy;
+              mergeBtn.textContent = busy ? t("wtMergingBtn") : t("wtMergeBtn");
+              mergeBtn.onclick = () => manageWorktree(item.id, "merge");
+              wtActions.appendChild(mergeBtn);
+
+              const discardBtn = document.createElement("button");
+              discardBtn.type = "button";
+              discardBtn.className = awaitingConfirm ? "btn-text danger confirming" : "btn-text danger";
+              discardBtn.disabled = busy;
+              discardBtn.title = t("wtDiscardTitle");
+              discardBtn.textContent = busy
+                ? t("wtDiscardingBtn")
+                : awaitingConfirm
+                  ? t("wtConfirmDiscardBtn")
+                  : t("wtDiscardBtn");
+              discardBtn.onclick = () => {
+                if (confirmDiscardDeadlines.get(item.id) > Date.now()) {
+                  confirmDiscardDeadlines.delete(item.id);
+                  manageWorktree(item.id, "discard");
+                } else {
+                  confirmDiscardDeadlines.set(item.id, Date.now() + 6000);
+                  renderTasks(latestTasks);
+                  setTimeout(() => {
+                    if (confirmDiscardDeadlines.get(item.id) <= Date.now()) {
+                      confirmDiscardDeadlines.delete(item.id);
+                      renderTasks(latestTasks);
+                    }
+                  }, 6100);
+                }
+              };
+              wtActions.appendChild(discardBtn);
+            } else {
+              const cleanupBtn = document.createElement("button");
+              cleanupBtn.type = "button";
+              cleanupBtn.className = "btn-text";
+              cleanupBtn.disabled = busy;
+              cleanupBtn.textContent = busy ? t("wtDiscardingBtn") : t("wtCleanupBtn");
+              cleanupBtn.onclick = () => manageWorktree(item.id, "discard");
+              wtActions.appendChild(cleanupBtn);
+            }
+
+            wtBar.appendChild(wtActions);
+          }
+
+          row.appendChild(wtBar);
+        }
+
+        const diffStat = item.worktree && (item.worktree.diffStat || "").trim();
+        if (diffStat) {
+          const diffDetails = document.createElement("details");
+          diffDetails.className = "task-logs";
+          const diffSummary = document.createElement("summary");
+          diffSummary.textContent = t("viewDiffSummary");
+          const diffPre = document.createElement("pre");
+          diffPre.className = "log-output";
+          diffPre.textContent = diffStat;
+          diffDetails.appendChild(diffSummary);
+          diffDetails.appendChild(diffPre);
+          row.appendChild(diffDetails);
+        }
+
         const stdout = (item.stdoutTail || "").trim();
         const stderr = (item.stderrTail || "").trim();
         if (stdout || stderr) {
@@ -2498,6 +2918,7 @@
         el.apiKeyInput.value = "";
         if (res && res.structuredContent) renderState(res.structuredContent);
         setStatusKey("statusKeyConfigured", "ok");
+        if (getSelectedBackend() === "deepseek") detectDshCatalog(true, true);
       } catch (err) {
         setStatus(t("errKeySetup") + err.message, "err");
       } finally {
@@ -2519,6 +2940,7 @@
         });
         if (res && res.structuredContent) renderState(res.structuredContent);
         setStatusKey("statusKeyCleared", "ok");
+        if (getSelectedBackend() === "deepseek") detectDshCatalog(true, true);
       } catch (err) {
         setStatus(t("errClear") + err.message, "err");
       }
@@ -2547,18 +2969,123 @@
 
     el.clearApiKeyBtn.addEventListener("click", clearApiKey);
 
+    let lmsApiKeyTimer = null;
+    let lmsApiKeySaving = false;
+
+    function renderLmsApiKeyStatus(info) {
+      latestLmsApiKeyStatus = info || { configured: false, masked: "", source: "none" };
+      const configured = Boolean(latestLmsApiKeyStatus.configured);
+      el.lmsApiKeyStatus.className = "key-status" + (configured ? " configured" : "");
+      const label = configured
+        ? latestLmsApiKeyStatus.source === "env"
+          ? `${latestLmsApiKeyStatus.masked || t("apiKeyConfigured")}${t("apiKeyEnvSuffix")}`
+          : latestLmsApiKeyStatus.masked || t("apiKeyConfigured")
+        : t("apiKeyNotConfigured");
+      el.lmsApiKeyStatus.innerHTML = `<span class="state-dot"></span><span>${label}</span>`;
+      el.clearLmsApiKeyBtn.hidden = !(configured && latestLmsApiKeyStatus.source === "dotenv");
+      el.lmstudioApiKeyInput.placeholder = configured
+        ? t("lmsApiKeyPlaceholderReplace")
+        : t("lmsApiKeyPlaceholderNew");
+    }
+
+    async function autoConfigureLmsApiKey(forceImmediate) {
+      if (lmsApiKeyTimer) {
+        clearTimeout(lmsApiKeyTimer);
+        lmsApiKeyTimer = null;
+      }
+      const key = el.lmstudioApiKeyInput.value.trim();
+      if (!key) return;
+      if (!forceImmediate && key.length < 8) return;
+      if (lmsApiKeySaving) return;
+
+      lmsApiKeySaving = true;
+      setStatusKey("statusLmsKeyConfiguring");
+
+      if (!isEmbedded) {
+        const prefix = key.startsWith("sk-") ? "sk-" : "";
+        const masked = key.length <= 8 ? "****" : `${prefix}****${key.slice(-4)}`;
+        el.lmstudioApiKeyInput.value = "";
+        renderLmsApiKeyStatus({ configured: true, masked, source: "dotenv" });
+        setStatusKey("statusKeyConfiguredPreview", "ok");
+        lmsApiKeySaving = false;
+        return;
+      }
+
+      try {
+        const res = await sendRequest("tools/call", {
+          name: "app_save_lmstudio_api_key",
+          arguments: { apiKey: key },
+        });
+        el.lmstudioApiKeyInput.value = "";
+        if (res && res.structuredContent) renderState(res.structuredContent);
+        setStatusKey("statusLmsKeyConfigured", "ok");
+      } catch (err) {
+        setStatus(t("errKeySetup") + err.message, "err");
+      } finally {
+        lmsApiKeySaving = false;
+      }
+    }
+
+    async function clearLmsApiKey() {
+      if (!isEmbedded) {
+        renderLmsApiKeyStatus({ configured: false, masked: "", source: "none" });
+        setStatusKey("statusKeyClearedPreview", "ok");
+        return;
+      }
+      try {
+        const res = await sendRequest("tools/call", {
+          name: "app_save_lmstudio_api_key",
+          arguments: { clear: true },
+        });
+        if (res && res.structuredContent) renderState(res.structuredContent);
+        setStatusKey("statusLmsKeyCleared", "ok");
+      } catch (err) {
+        setStatus(t("errClear") + err.message, "err");
+      }
+    }
+
+    el.lmstudioApiKeyInput.addEventListener("input", () => {
+      if (lmsApiKeyTimer) clearTimeout(lmsApiKeyTimer);
+      const val = el.lmstudioApiKeyInput.value.trim();
+      if (!val) return;
+      setStatusKey("statusLmsKeyAuto");
+      lmsApiKeyTimer = setTimeout(() => autoConfigureLmsApiKey(false), 600);
+    });
+
+    el.lmstudioApiKeyInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        autoConfigureApiKeyLmsGuard();
+      }
+    });
+
+    function autoConfigureApiKeyLmsGuard() {
+      autoConfigureLmsApiKey(true);
+    }
+
+    el.lmstudioApiKeyInput.addEventListener("blur", () => {
+      if (el.lmstudioApiKeyInput.value.trim().length >= 8) {
+        autoConfigureLmsApiKey(true);
+      }
+    });
+
+    el.clearLmsApiKeyBtn.addEventListener("click", clearLmsApiKey);
+
     function renderState(state, tasksOnly = false) {
       if (!state) return;
       if (!tasksOnly && state.settings) {
         const s = state.settings;
+        const baseUrl = s.lmstudioBaseUrl || "http://127.0.0.1:1234/v1";
         const normalized = {
           backend: s.backend === "lmstudio" ? "lmstudio" : "deepseek",
           model: s.model || "deepseek-flash",
           provider: s.provider || "deepseek-official",
           timeoutSeconds: Number(s.timeoutSeconds) || 300,
+          defaultWorktree: Boolean(s.defaultWorktree),
           dshHome: s.dshHome || "",
           dshBin: s.dshBin || "dsh",
-          lmstudioBaseUrl: s.lmstudioBaseUrl || "http://127.0.0.1:1234/v1",
+          lmstudioPreset: s.lmstudioPreset || detectPresetFromUrl(baseUrl),
+          lmstudioBaseUrl: baseUrl,
           lmstudioModel: s.lmstudioModel || "",
           lmstudioMode: s.lmstudioMode === "chat" ? "chat" : "agent",
           lmstudioMaxTurns: Number(s.lmstudioMaxTurns) || 10,
@@ -2573,10 +3100,12 @@
         providerCustomMode = false;
         modelCustomMode = false;
         el.timeoutSeconds.value = normalized.timeoutSeconds;
+        el.defaultWorktree.checked = normalized.defaultWorktree;
         el.dshHome.value = normalized.dshHome;
         el.dshBin.value = normalized.dshBin;
         renderDshProviderAndModelPickers();
         renderDshCatalogStatus();
+        el.lmstudioPreset.value = normalized.lmstudioPreset;
         el.lmstudioBaseUrl.value = normalized.lmstudioBaseUrl;
         el.lmstudioModel.value = normalized.lmstudioModel;
         renderLmsModelOptions(lmsProbeState.models, normalized.lmstudioModel);
@@ -2584,6 +3113,7 @@
         el.lmstudioMaxTurns.value = normalized.lmstudioMaxTurns;
         el.lmstudioSerialQueue.checked = normalized.lmstudioSerialQueue;
         el.lmstudioAutoStart.checked = normalized.lmstudioAutoStart;
+        updateLocalRemoteVisibility();
         renderCoopToggle(s.enabled !== false);
         if ((s.language === "zh" || s.language === "en") && s.language !== currentLang) {
           applyLanguage(s.language, false);
@@ -2598,6 +3128,9 @@
       }
       if (state.apiKeyStatus) {
         renderApiKeyStatus(state.apiKeyStatus);
+      }
+      if (state.lmstudioApiKeyStatus) {
+        renderLmsApiKeyStatus(state.lmstudioApiKeyStatus);
       }
       latestTasks = Array.isArray(state.tasks) ? state.tasks : [];
       renderTasks(latestTasks);
@@ -2627,9 +3160,14 @@
     async function saveSettings() {
       const payload = { ...readFormValues(), language: currentLang, enabled: coopEnabled };
       const pendingKey = el.apiKeyInput.value.trim();
+      const pendingLmsKey = el.lmstudioApiKeyInput.value.trim();
       if (pendingKey) {
         payload.apiKey = pendingKey;
       }
+      if (pendingLmsKey) {
+        payload.lmstudioApiKey = pendingLmsKey;
+      }
+      const hasAnyKey = Boolean(pendingKey || pendingLmsKey);
       if (!isEmbedded) {
         savedSnapshot = readFormValues();
         el.activeModelSummary.textContent = formatRouteSummary();
@@ -2638,6 +3176,12 @@
           const masked = pendingKey.length <= 8 ? "****" : `${prefix}****${pendingKey.slice(-4)}`;
           el.apiKeyInput.value = "";
           renderApiKeyStatus({ configured: true, masked, source: "dotenv" });
+        }
+        if (pendingLmsKey) {
+          const prefix = pendingLmsKey.startsWith("sk-") ? "sk-" : "";
+          const masked = pendingLmsKey.length <= 8 ? "****" : `${prefix}****${pendingLmsKey.slice(-4)}`;
+          el.lmstudioApiKeyInput.value = "";
+          renderLmsApiKeyStatus({ configured: true, masked, source: "dotenv" });
         }
         setStatusKey("statusPreviewSaved", "ok");
         return;
@@ -2650,12 +3194,53 @@
           arguments: payload,
         });
         if (pendingKey) el.apiKeyInput.value = "";
+        if (pendingLmsKey) el.lmstudioApiKeyInput.value = "";
         if (res && res.structuredContent) renderState(res.structuredContent);
-        setStatusKey(pendingKey ? "statusSavedWithKey" : "statusSaved", "ok");
+        setStatusKey(hasAnyKey ? "statusSavedWithKey" : "statusSaved", "ok");
       } catch (err) {
         setStatus(t("errSave") + err.message, "err");
       } finally {
         el.saveBtn.disabled = false;
+      }
+    }
+
+    async function manageWorktree(taskId, action) {
+      if (!isEmbedded) {
+        latestTasks = latestTasks.map((item) => {
+          if (item.id !== taskId || !item.worktree) return item;
+          return {
+            ...item,
+            worktree: {
+              ...item.worktree,
+              state: action === "merge" ? "merged" : "discarded",
+            },
+          };
+        });
+        renderTasks(latestTasks);
+        return;
+      }
+      busyWorktreeIds.add(taskId);
+      renderTasks(latestTasks);
+      try {
+        const res = await sendRequest("tools/call", {
+          name: "app_manage_worktree",
+          arguments: { taskId, action },
+        });
+        if (res && res.structuredContent) renderState(res.structuredContent, true);
+        const actionRes = res?.structuredContent?.worktreeActionResult;
+        if (res?.isError || (actionRes && !actionRes.ok)) {
+          const prefix = action === "merge" ? t("wtMergeErr") : t("wtDiscardErr");
+          const msg = actionRes?.error || res?.content?.[0]?.text || "unknown error";
+          setStatus(prefix + msg, "err");
+        } else if (actionRes?.message) {
+          setStatus(actionRes.message, "ok");
+        }
+      } catch (err) {
+        const prefix = action === "merge" ? t("wtMergeErr") : t("wtDiscardErr");
+        setStatus(prefix + err.message, "err");
+      } finally {
+        busyWorktreeIds.delete(taskId);
+        renderTasks(latestTasks);
       }
     }
 
@@ -2715,8 +3300,10 @@
             model: "deepseek-flash",
             provider: "deepseek-official",
             timeoutSeconds: 300,
+            defaultWorktree: false,
             dshHome: "E:\\Antigravity Workspace\\Co-op with Deepseek",
             dshBin: "D:\\DSH Desktop\\resources\\runtime\\cli\\bin\\dsh.cmd",
+            lmstudioPreset: "lmstudio",
             lmstudioBaseUrl: "http://127.0.0.1:1234/v1",
             lmstudioModel: "qwen3-14b",
             lmstudioMode: "agent",
@@ -2725,6 +3312,11 @@
             lmstudioAutoStart: true,
           },
           apiKeyStatus: {
+            configured: false,
+            masked: "",
+            source: "none",
+          },
+          lmstudioApiKeyStatus: {
             configured: false,
             masked: "",
             source: "none",
@@ -2743,6 +3335,14 @@
                   elapsedSeconds: 12,
                   stdoutTail: "[turn 1] tool: list_files(.)\n[turn 2] tool: read_file(skills/dsh-delegate/scripts/lmstudio-runner.mjs)",
                   stderrTail: "",
+                  worktree: {
+                    enabled: true,
+                    branch: "coop/lms-8b2d41",
+                    state: "active",
+                    changedFiles: [],
+                    commitCount: 0,
+                    diffStat: "",
+                  },
                 },
                 {
                   id: "dsh-7a3f1c",
@@ -2755,6 +3355,15 @@
                   elapsedSeconds: 42,
                   stdoutTail: "Updated 2 files and verified with node --check. All checks passed.",
                   stderrTail: "",
+                  worktree: {
+                    enabled: true,
+                    branch: "coop/dsh-7a3f1c",
+                    worktreePath: "E:\\.data\\worktrees\\dsh-7a3f1c",
+                    state: "ready",
+                    changedFiles: ["skills/dsh-delegate/scripts/git-worktree.mjs", "test/coop-mcp.test.mjs"],
+                    commitCount: 0,
+                    diffStat: " skills/dsh-delegate/scripts/git-worktree.mjs | 48 +++++++\n test/coop-mcp.test.mjs | 35 ++++++\n 2 files changed, 83 insertions(+)",
+                  },
                 },
                 {
                   id: "lms-19e0a8",
@@ -2779,7 +3388,7 @@
 
       try {
         const initRes = await sendRequest("ui/initialize", {
-          appInfo: { name: "Deepseek Co-Op", version: "0.3.1" },
+          appInfo: { name: "Deepseek Co-Op", version: "0.3.5" },
           appCapabilities: { availableDisplayModes: ["inline"] },
           protocolVersion: "2026-01-26",
         });

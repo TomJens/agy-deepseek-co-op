@@ -28,28 +28,36 @@ export function apply(ctx) {
       const seen = new Set();
 
       const activeList = typeof ctx.llm.listProviders === "function" ? ctx.llm.listProviders() : [];
+      const activeEntries = [];
       for (const p of activeList) {
         if (!p || !p.id || seen.has(p.id)) continue;
         seen.add(p.id);
-        let models = [];
-        try {
-          const raw = await withTimeout(ctx.llm.listModels(p.id), 5000, []);
-          models = (Array.isArray(raw) ? raw : [])
-            .filter((m) => m && typeof m.id === "string" && m.id.trim())
-            .map((m) => ({
-              id: m.id.trim(),
-              name: typeof m.name === "string" && m.name.trim() ? m.name.trim() : m.id.trim(),
-            }));
-        } catch {
-          models = [];
-        }
-        providers.push({
-          id: p.id,
-          name: typeof p.name === "string" && p.name.trim() ? p.name.trim() : p.id,
-          active: true,
-          models,
-        });
+        activeEntries.push(p);
       }
+
+      const activeProviders = await Promise.all(
+        activeEntries.map(async (p) => {
+          let models = [];
+          try {
+            const raw = await withTimeout(ctx.llm.listModels(p.id), 5000, []);
+            models = (Array.isArray(raw) ? raw : [])
+              .filter((m) => m && typeof m.id === "string" && m.id.trim())
+              .map((m) => ({
+                id: m.id.trim(),
+                name: typeof m.name === "string" && m.name.trim() ? m.name.trim() : m.id.trim(),
+              }));
+          } catch {
+            models = [];
+          }
+          return {
+            id: p.id,
+            name: typeof p.name === "string" && p.name.trim() ? p.name.trim() : p.id,
+            active: true,
+            models,
+          };
+        })
+      );
+      providers.push(...activeProviders);
 
       if (typeof ctx.llm.listConfigurableProviders === "function") {
         for (const c of ctx.llm.listConfigurableProviders()) {

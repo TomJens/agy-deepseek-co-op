@@ -2,7 +2,7 @@
   "name": "deepseek-co-op",
   "displayName": "Deepseek Co-Op",
   "description": "Orchestrator-style Gemini (Planner & Reviewer) + Dual-Backend Executor plugin supporting DeepSeek Harness (dsh) and local LM Studio models as peer Subagents with always-on routing rules, async MCP tools, and a unified settings & task monitor dashboard.",
-  "version": "0.3.1",
+  "version": "0.3.5",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Open the Deepseek Co-Op settings dashboard to switch between DeepSeek and local LM Studio models.",

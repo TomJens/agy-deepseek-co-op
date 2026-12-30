@@ -6,9 +6,20 @@ import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 import {
+  cleanupWorktreeAndBranch,
+  collectWorktreeSummary,
+  createTaskWorktree,
+  discardTaskWorktree,
+  inspectTaskWorktree,
+  mergeTaskWorktree,
+} from "./git-worktree.mjs";
+import {
   DEFAULT_LMSTUDIO_BASE_URL,
+  OPENAI_ENDPOINT_PRESETS,
+  detectEndpointPreset,
   ensureLmStudioServer,
   normalizeBaseUrl,
+  parseLocalEndpoint,
   runLmStudioTask,
 } from "./lmstudio-runner.mjs";
 
@@ -38,6 +49,15 @@ function parseDataDir(argv) {
 const DATA_DIR = parseDataDir(process.argv.slice(2));
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
 const LMSTUDIO_ENV_FILE = path.join(DATA_DIR, ".lmstudio.env");
+const WORKTREES_DIR = path.join(DATA_DIR, "worktrees");
+
+const VALID_PRESETS = new Set([...Object.keys(OPENAI_ENDPOINT_PRESETS), "custom"]);
+
+function normalizePreset(val) {
+  if (typeof val !== "string") return "";
+  const trimmed = val.trim().toLowerCase();
+  return VALID_PRESETS.has(trimmed) ? trimmed : "";
+}
 
 function normalizeLanguage(val) {
   if (val === "zh" || val === "en") return val;
@@ -61,6 +81,7 @@ function clampInt(val, min, max, fallback) {
 }
 
 function defaultSettings() {
+  const lmstudioBaseUrl = normalizeBaseUrl(process.env.LMSTUDIO_BASE_URL || DEFAULT_LMSTUDIO_BASE_URL);
   return {
     enabled: process.env.DSH_COOP_ENABLED === "false" ? false : true,
     backend: normalizeBackend(process.env.DSH_DEFAULT_BACKEND?.trim()) || "deepseek",
@@ -68,12 +89,15 @@ function defaultSettings() {
     provider: process.env.DSH_PROVIDER?.trim() || "deepseek-official",
     dshBin: process.env.DSH_BIN?.trim() || "dsh",
     dshHome: process.env.DSH_HOME?.trim() || path.join(os.homedir(), ".dsh-headless"),
-    lmstudioBaseUrl: normalizeBaseUrl(process.env.LMSTUDIO_BASE_URL || DEFAULT_LMSTUDIO_BASE_URL),
+    lmstudioBaseUrl,
+    lmstudioPreset:
+      normalizePreset(process.env.LMSTUDIO_PRESET?.trim()) || detectEndpointPreset(lmstudioBaseUrl),
     lmstudioModel: process.env.LMSTUDIO_MODEL?.trim() || "",
     lmstudioMode: normalizeLmStudioMode(process.env.LMSTUDIO_MODE?.trim()) || "agent",
     lmstudioMaxTurns: clampInt(process.env.LMSTUDIO_MAX_TURNS, 1, 30, 10),
     lmstudioSerialQueue: process.env.LMSTUDIO_SERIAL_QUEUE === "false" ? false : true,
     lmstudioAutoStart: process.env.LMSTUDIO_AUTO_START === "false" ? false : true,
+    defaultWorktree: process.env.DSH_DEFAULT_WORKTREE === "true",
     timeoutSeconds: clampInt(process.env.DSH_TIMEOUT_SECONDS, 30, 1800, 300),
     language: normalizeLanguage(process.env.DSH_UI_LANG?.trim()),
   };
@@ -84,6 +108,10 @@ function loadSettings() {
   try {
     const raw = fs.readFileSync(SETTINGS_FILE, "utf8");
     const parsed = JSON.parse(raw);
+    const lmstudioBaseUrl =
+      typeof parsed.lmstudioBaseUrl === "string" && parsed.lmstudioBaseUrl.trim()
+        ? normalizeBaseUrl(parsed.lmstudioBaseUrl)
+        : defaults.lmstudioBaseUrl;
     return {
       enabled: typeof parsed.enabled === "boolean" ? parsed.enabled : defaults.enabled,
       backend: normalizeBackend(parsed.backend) || defaults.backend,
@@ -92,10 +120,8 @@ function loadSettings() {
         typeof parsed.provider === "string" && parsed.provider.trim() ? parsed.provider.trim() : defaults.provider,
       dshBin: typeof parsed.dshBin === "string" && parsed.dshBin.trim() ? parsed.dshBin.trim() : defaults.dshBin,
       dshHome: typeof parsed.dshHome === "string" && parsed.dshHome.trim() ? parsed.dshHome.trim() : defaults.dshHome,
-      lmstudioBaseUrl:
-        typeof parsed.lmstudioBaseUrl === "string" && parsed.lmstudioBaseUrl.trim()
-          ? normalizeBaseUrl(parsed.lmstudioBaseUrl)
-          : defaults.lmstudioBaseUrl,
+      lmstudioBaseUrl,
+      lmstudioPreset: normalizePreset(parsed.lmstudioPreset) || detectEndpointPreset(lmstudioBaseUrl),
       lmstudioModel:
         typeof parsed.lmstudioModel === "string" ? parsed.lmstudioModel.trim() : defaults.lmstudioModel,
       lmstudioMode: normalizeLmStudioMode(parsed.lmstudioMode) || defaults.lmstudioMode,
@@ -104,6 +130,8 @@ function loadSettings() {
         typeof parsed.lmstudioSerialQueue === "boolean" ? parsed.lmstudioSerialQueue : defaults.lmstudioSerialQueue,
       lmstudioAutoStart:
         typeof parsed.lmstudioAutoStart === "boolean" ? parsed.lmstudioAutoStart : defaults.lmstudioAutoStart,
+      defaultWorktree:
+        typeof parsed.defaultWorktree === "boolean" ? parsed.defaultWorktree : defaults.defaultWorktree,
       timeoutSeconds: clampInt(parsed.timeoutSeconds, 30, 1800, defaults.timeoutSeconds),
       language: normalizeLanguage(parsed.language) || defaults.language,
     };
@@ -114,6 +142,15 @@ function loadSettings() {
 
 function saveSettings(patch) {
   const current = loadSettings();
+  const lmstudioBaseUrl =
+    typeof patch.lmstudioBaseUrl === "string" && patch.lmstudioBaseUrl.trim()
+      ? normalizeBaseUrl(patch.lmstudioBaseUrl)
+      : current.lmstudioBaseUrl;
+  const lmstudioPreset =
+    normalizePreset(patch.lmstudioPreset) ||
+    (typeof patch.lmstudioBaseUrl === "string" && patch.lmstudioBaseUrl.trim()
+      ? detectEndpointPreset(lmstudioBaseUrl)
+      : current.lmstudioPreset || detectEndpointPreset(lmstudioBaseUrl));
   const next = {
     enabled: typeof patch.enabled === "boolean" ? patch.enabled : current.enabled,
     backend: normalizeBackend(patch.backend) || current.backend,
@@ -121,10 +158,8 @@ function saveSettings(patch) {
     provider: typeof patch.provider === "string" && patch.provider.trim() ? patch.provider.trim() : current.provider,
     dshBin: typeof patch.dshBin === "string" && patch.dshBin.trim() ? patch.dshBin.trim() : current.dshBin,
     dshHome: typeof patch.dshHome === "string" && patch.dshHome.trim() ? patch.dshHome.trim() : current.dshHome,
-    lmstudioBaseUrl:
-      typeof patch.lmstudioBaseUrl === "string" && patch.lmstudioBaseUrl.trim()
-        ? normalizeBaseUrl(patch.lmstudioBaseUrl)
-        : current.lmstudioBaseUrl,
+    lmstudioBaseUrl,
+    lmstudioPreset,
     lmstudioModel:
       typeof patch.lmstudioModel === "string" ? patch.lmstudioModel.trim() : current.lmstudioModel,
     lmstudioMode: normalizeLmStudioMode(patch.lmstudioMode) || current.lmstudioMode,
@@ -136,6 +171,8 @@ function saveSettings(patch) {
       typeof patch.lmstudioSerialQueue === "boolean" ? patch.lmstudioSerialQueue : current.lmstudioSerialQueue,
     lmstudioAutoStart:
       typeof patch.lmstudioAutoStart === "boolean" ? patch.lmstudioAutoStart : current.lmstudioAutoStart,
+    defaultWorktree:
+      typeof patch.defaultWorktree === "boolean" ? patch.defaultWorktree : current.defaultWorktree,
     timeoutSeconds:
       patch.timeoutSeconds !== undefined
         ? clampInt(patch.timeoutSeconds, 30, 1800, current.timeoutSeconds)
@@ -164,6 +201,15 @@ function writeModelPatch(provider, model) {
 
 const dshCatalogCache = new Map();
 const DSH_CATALOG_TTL_MS = 5 * 60 * 1000;
+
+function invalidateDshCatalogCache(dshHome) {
+  const suffix = `::${dshHome}`;
+  for (const key of dshCatalogCache.keys()) {
+    if (key.endsWith(suffix)) {
+      dshCatalogCache.delete(key);
+    }
+  }
+}
 
 function writeCatalogProbePatch() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -212,6 +258,7 @@ function discoverDshCatalog({ dshBin, dshHome, forceRefresh = false }) {
     let stderr = "";
     let settled = false;
     const child = spawnDsh(bin, ["headless", "--patch", probePatchPath, "probe"], os.homedir(), env);
+    if (child.stdin) child.stdin.end();
     const finish = (result) => {
       if (settled) return;
       settled = true;
@@ -380,7 +427,7 @@ function trimTasks() {
   while (tasks.size > MAX_TASKS) {
     let evictKey = null;
     for (const [key, value] of tasks.entries()) {
-      if (value.status !== "running" && value.status !== "queued") {
+      if (value.status !== "running" && value.status !== "queued" && value.worktree?.state !== "ready") {
         evictKey = key;
         break;
       }
@@ -388,6 +435,19 @@ function trimTasks() {
     if (!evictKey) break;
     tasks.delete(evictKey);
   }
+}
+
+async function finalizeWorktreeSummary(entry) {
+  if (!entry.worktree) return;
+  try {
+    entry.worktree.summary = await collectWorktreeSummary({
+      worktreePath: entry.worktree.worktreePath,
+      baseCommit: entry.worktree.baseCommit,
+    });
+  } catch {
+    entry.worktree.summary = { dirty: false, commitCount: 0, changedFiles: [], diffStat: "" };
+  }
+  entry.worktree.state = "ready";
 }
 
 function serializeTask(entry) {
@@ -407,6 +467,20 @@ function serializeTask(entry) {
     elapsedSeconds,
     stdoutTail: entry.stdout.slice(-4000),
     stderrTail: entry.stderr.slice(-2000),
+    worktree: entry.worktree
+      ? {
+          enabled: true,
+          branch: entry.worktree.branch,
+          worktreePath: entry.worktree.worktreePath,
+          executionDir: entry.worktree.executionDir,
+          repoRoot: entry.worktree.repoRoot,
+          baseCommit: entry.worktree.baseCommit,
+          state: entry.worktree.state,
+          changedFiles: entry.worktree.summary?.changedFiles || [],
+          commitCount: entry.worktree.summary?.commitCount || 0,
+          diffStat: entry.worktree.summary?.diffStat || "",
+        }
+      : null,
   };
 }
 
@@ -423,7 +497,10 @@ function getAppState() {
   };
 }
 
-function startDshProcess({ task, workspaceDir, sessionId, jsonEvents, model, provider }, settings) {
+async function startDshProcess(
+  { task, workspaceDir, originalWorkspaceDir, taskId, worktreeMeta, sessionId, jsonEvents, model, provider },
+  settings
+) {
   const activeModel = typeof model === "string" && model.trim() ? model.trim() : settings.model;
   const activeProvider = typeof provider === "string" && provider.trim() ? provider.trim() : settings.provider;
   const dshHome = settings.dshHome;
@@ -433,6 +510,9 @@ function startDshProcess({ task, workspaceDir, sessionId, jsonEvents, model, pro
   try {
     fs.mkdirSync(dshHome, { recursive: true });
   } catch (err) {
+    if (worktreeMeta) {
+      await cleanupWorktreeAndBranch(worktreeMeta).catch(() => {});
+    }
     return { error: `Error creating DSH_HOME '${dshHome}': ${err.message}` };
   }
 
@@ -449,16 +529,17 @@ function startDshProcess({ task, workspaceDir, sessionId, jsonEvents, model, pro
     delete env.DEEPSEEK_API_KEY;
   }
 
-  const id = `dsh-${crypto.randomBytes(3).toString("hex")}`;
+  const id = taskId || `dsh-${crypto.randomBytes(3).toString("hex")}`;
   const entry = {
     id,
     backend: "deepseek",
     mode: null,
     turns: null,
     task,
-    workspaceDir,
+    workspaceDir: originalWorkspaceDir || workspaceDir,
     model: activeModel,
     provider: activeProvider,
+    worktree: worktreeMeta || null,
     status: "running",
     startedAt: Date.now(),
     finishedAt: null,
@@ -480,7 +561,7 @@ function startDshProcess({ task, workspaceDir, sessionId, jsonEvents, model, pro
 
   entry.donePromise = new Promise((resolve) => {
     let settled = false;
-    const finish = (status, code) => {
+    const finish = async (status, code) => {
       if (settled) return;
       settled = true;
       if (entry.timer) clearTimeout(entry.timer);
@@ -488,6 +569,7 @@ function startDshProcess({ task, workspaceDir, sessionId, jsonEvents, model, pro
       entry.exitCode = code;
       entry.finishedAt = Date.now();
       entry.child = null;
+      await finalizeWorktreeSummary(entry);
       resolve(entry);
     };
 
@@ -497,7 +579,7 @@ function startDshProcess({ task, workspaceDir, sessionId, jsonEvents, model, pro
       } catch {
         // ignore
       }
-      finish("timed_out", 124);
+      void finish("timed_out", 124);
     }, timeoutMs);
 
     child.stdout.on("data", (chunk) => {
@@ -508,13 +590,13 @@ function startDshProcess({ task, workspaceDir, sessionId, jsonEvents, model, pro
     });
     child.on("error", (err) => {
       entry.stderr = appendCapped(entry.stderr, `\nFailed to spawn '${dshBin}': ${err.message}`);
-      finish("failed", 1);
+      void finish("failed", 1);
     });
     child.on("close", (code) => {
       if (entry.status === "cancelled") {
-        finish("cancelled", code ?? 1);
+        void finish("cancelled", code ?? 1);
       } else {
-        finish(code === 0 ? "completed" : "failed", code ?? 1);
+        void finish(code === 0 ? "completed" : "failed", code ?? 1);
       }
     });
 
@@ -532,26 +614,32 @@ function drainLmStudioQueue() {
   next();
 }
 
-function startLmStudioTask({ task, workspaceDir, model, mode, maxTurns }, settings) {
+function startLmStudioTask(
+  { task, workspaceDir, originalWorkspaceDir, taskId, worktreeMeta, model, mode, maxTurns },
+  settings
+) {
   const activeModel = typeof model === "string" && model.trim() ? model.trim() : settings.lmstudioModel;
   const activeMode = normalizeLmStudioMode(mode) || settings.lmstudioMode || "agent";
   const activeMaxTurns =
     maxTurns !== undefined ? clampInt(maxTurns, 1, 30, settings.lmstudioMaxTurns) : settings.lmstudioMaxTurns;
   const baseUrl = settings.lmstudioBaseUrl;
+  const providerPreset = settings.lmstudioPreset;
   const apiKey = getLmStudioApiKey();
   const timeoutMs = settings.timeoutSeconds * 1000;
-  const useSerialQueue = settings.lmstudioSerialQueue !== false;
+  const endpoint = parseLocalEndpoint(baseUrl);
+  const useSerialQueue = endpoint.isLocal && settings.lmstudioSerialQueue !== false;
 
-  const id = `lms-${crypto.randomBytes(3).toString("hex")}`;
+  const id = taskId || `lms-${crypto.randomBytes(3).toString("hex")}`;
   const entry = {
     id,
     backend: "lmstudio",
     mode: activeMode,
     turns: null,
     task,
-    workspaceDir,
+    workspaceDir: originalWorkspaceDir || workspaceDir,
     model: activeModel || "auto",
     provider: baseUrl,
+    worktree: worktreeMeta || null,
     status: useSerialQueue && lmstudioRunning ? "queued" : "running",
     startedAt: null,
     finishedAt: null,
@@ -571,7 +659,7 @@ function startLmStudioTask({ task, workspaceDir, model, mode, maxTurns }, settin
 
   entry.donePromise = new Promise((resolve) => {
     let settled = false;
-    const finalize = (status, code) => {
+    const finalize = async (status, code) => {
       if (settled) return;
       settled = true;
       if (entry.timer) {
@@ -583,12 +671,13 @@ function startLmStudioTask({ task, workspaceDir, model, mode, maxTurns }, settin
       entry.finishedAt = Date.now();
       entry.abortController = null;
       entry.queuedFinish = null;
+      await finalizeWorktreeSummary(entry);
       resolve(entry);
     };
 
     entry.queuedFinish = () => {
-      entry.stderr = appendCapped(entry.stderr, "Task cancelled while waiting in LM Studio serial queue.\n");
-      finalize("cancelled", 130);
+      entry.stderr = appendCapped(entry.stderr, "Task cancelled while waiting in local serial queue.\n");
+      void finalize("cancelled", 130);
     };
 
     const launch = async () => {
@@ -618,6 +707,7 @@ function startLmStudioTask({ task, workspaceDir, model, mode, maxTurns }, settin
           baseUrl,
           model: activeModel,
           apiKey,
+          providerPreset,
           mode: activeMode,
           maxTurns: activeMaxTurns,
           autoStart: settings.lmstudioAutoStart !== false,
@@ -634,22 +724,22 @@ function startLmStudioTask({ task, workspaceDir, model, mode, maxTurns }, settin
         entry.turns = result.turns ?? null;
 
         if (entry.cancelReason === "cancelled") {
-          finalize("cancelled", 130);
+          await finalize("cancelled", 130);
         } else if (entry.cancelReason === "timed_out") {
-          finalize("timed_out", 124);
+          await finalize("timed_out", 124);
         } else {
-          finalize("completed", result.exitCode ?? 0);
+          await finalize("completed", result.exitCode ?? 0);
         }
       } catch (err) {
         if (entry.cancelReason === "cancelled") {
           entry.stderr = appendCapped(entry.stderr, "\nTask cancelled.\n");
-          finalize("cancelled", 130);
+          await finalize("cancelled", 130);
         } else if (entry.cancelReason === "timed_out") {
           entry.stderr = appendCapped(entry.stderr, `\nTimed out after ${settings.timeoutSeconds}s.\n`);
-          finalize("timed_out", 124);
+          await finalize("timed_out", 124);
         } else {
           entry.stderr = appendCapped(entry.stderr, `\n${err?.message || String(err)}\n`);
-          finalize("failed", 1);
+          await finalize("failed", 1);
         }
       } finally {
         if (useSerialQueue) {
@@ -669,12 +759,12 @@ function startLmStudioTask({ task, workspaceDir, model, mode, maxTurns }, settin
   return { entry };
 }
 
-function startCoopTask(args) {
+async function startCoopTask(args) {
   const settings = loadSettings();
   if (!settings.enabled) {
     return {
       error:
-        "Deepseek Co-Op delegation is currently PAUSED via the toggle switch in the Deepseek Co-Op panel. Handle this task directly in Antigravity without calling DSH or LM Studio, or ask the user to re-enable Co-Op.",
+        "Deepseek Co-Op delegation is currently PAUSED via the toggle switch in the Deepseek Co-Op panel. Handle this task directly in Antigravity without calling DSH or OpenAI-compatible backends, or ask the user to re-enable Co-Op.",
     };
   }
   const { task, workspaceDir } = args || {};
@@ -702,10 +792,47 @@ function startCoopTask(args) {
     activeBackend = requested;
   }
 
-  if (activeBackend === "lmstudio") {
-    return startLmStudioTask(args, settings);
+  const prefix = activeBackend === "lmstudio" ? "lms" : "dsh";
+  const taskId = `${prefix}-${crypto.randomBytes(3).toString("hex")}`;
+  const useWorktree = typeof args.worktree === "boolean" ? args.worktree : Boolean(settings.defaultWorktree);
+
+  let worktreeMeta = null;
+  let executionDir = workspaceDir;
+  if (useWorktree) {
+    const wt = await createTaskWorktree({
+      workspaceDir,
+      taskId,
+      worktreeBaseDir: WORKTREES_DIR,
+      baseRef: args.baseRef,
+    });
+    if (!wt.ok) {
+      return { error: wt.error };
+    }
+    worktreeMeta = {
+      enabled: true,
+      repoRoot: wt.repoRoot,
+      worktreePath: wt.worktreePath,
+      executionDir: wt.executionDir,
+      branch: wt.branch,
+      baseCommit: wt.baseCommit,
+      state: "active",
+      summary: null,
+    };
+    executionDir = wt.executionDir;
   }
-  return startDshProcess(args, settings);
+
+  const dispatchArgs = {
+    ...args,
+    workspaceDir: executionDir,
+    originalWorkspaceDir: workspaceDir,
+    taskId,
+    worktreeMeta,
+  };
+
+  if (activeBackend === "lmstudio") {
+    return startLmStudioTask(dispatchArgs, settings);
+  }
+  return await startDshProcess(dispatchArgs, settings);
 }
 
 function cancelTaskById(taskId) {
@@ -747,13 +874,39 @@ function cancelTaskById(taskId) {
   return { found: true, message: `Cancelled task '${taskId}'.` };
 }
 
+function formatEndpointLabel(presetId, baseUrl) {
+  const clean = typeof presetId === "string" ? presetId.trim().toLowerCase() : "";
+  if (clean && clean !== "lmstudio" && OPENAI_ENDPOINT_PRESETS[clean]) {
+    return OPENAI_ENDPOINT_PRESETS[clean].label;
+  }
+  const detected = detectEndpointPreset(baseUrl);
+  if (detected && detected !== "custom" && detected !== "lmstudio" && OPENAI_ENDPOINT_PRESETS[detected]) {
+    return OPENAI_ENDPOINT_PRESETS[detected].label;
+  }
+  if (baseUrl && !parseLocalEndpoint(baseUrl).isLocal) {
+    return "OpenAI-Compatible";
+  }
+  return "LM Studio";
+}
+
 function formatCompletedEntry(entry) {
   const parts = [];
   if (entry.stdout.trim()) parts.push(entry.stdout.trim());
   if (entry.stderr.trim()) parts.push(`[stderr]\n${entry.stderr.trim()}`);
-  const output = parts.join("\n\n") || `(exit code ${entry.exitCode}, no output)`;
+  let output = parts.join("\n\n") || `(exit code ${entry.exitCode}, no output)`;
+  if (entry.worktree) {
+    const wt = entry.worktree;
+    const count = wt.summary?.changedFiles?.length || 0;
+    const statBlock = wt.summary?.diffStat ? `\n${wt.summary.diffStat}` : "";
+    output += [
+      "",
+      "[Worktree Isolation]",
+      `Branch: ${wt.branch} | Changed files: ${count} | Path: ${wt.worktreePath}${statBlock}`,
+      `Next: Review with manage_worktree(taskId="${entry.id}", action="inspect"), then action="merge" or action="discard".`,
+    ].join("\n");
+  }
   const isError = entry.status !== "completed";
-  const label = entry.backend === "lmstudio" ? "LM Studio" : "DSH";
+  const label = entry.backend === "lmstudio" ? formatEndpointLabel("", entry.provider) : "DSH";
   const prefix = isError ? `${label} task ${entry.id} ${entry.status} (exit code ${entry.exitCode})\n\n` : "";
   return {
     isError,
@@ -766,7 +919,7 @@ const TOOLS = [
   {
     name: "run_dsh_task",
     description:
-      "Run a coding, test, or generation task synchronously using the configured Co-Op Subagent backend (DeepSeek Harness `dsh` or local LM Studio). Override `backend` per call to route explicitly between 'deepseek' and 'lmstudio'.",
+      "Run a coding, test, or generation task synchronously using the configured Co-Op Subagent backend (DeepSeek Harness `dsh` or OpenAI-compatible endpoints such as LM Studio, Ollama, OpenRouter, or custom). Override `backend` per call to route explicitly between 'deepseek' and 'lmstudio', and pass `worktree: true` to isolate edits in a temporary Git branch.",
     inputSchema: {
       type: "object",
       properties: {
@@ -775,21 +928,29 @@ const TOOLS = [
         backend: {
           type: "string",
           enum: ["deepseek", "lmstudio"],
-          description: "Optional backend override ('deepseek' or 'lmstudio'). Defaults to panel setting.",
+          description: "Optional backend override ('deepseek' for DSH or 'lmstudio' for OpenAI-compatible endpoints). Defaults to panel setting.",
         },
         model: {
           type: "string",
           description:
-            "Optional model ID override (e.g. deepseek-flash or an LM Studio loaded model ID).",
+            "Optional model ID override (e.g. deepseek-flash or an OpenAI-compatible / LM Studio model ID).",
         },
         mode: {
           type: "string",
           enum: ["agent", "chat"],
-          description: "LM Studio only: 'agent' (workspace file/command tools) or 'chat' (pure text/code generation).",
+          description: "OpenAI-compatible / LM Studio only: 'agent' (workspace file/command tools) or 'chat' (pure text/code generation).",
         },
         maxTurns: {
           type: "number",
-          description: "LM Studio agent mode only: max tool-calling turns (1..30, default from settings).",
+          description: "OpenAI-compatible agent mode only: max tool-calling turns (1..30, default from settings).",
+        },
+        worktree: {
+          type: "boolean",
+          description: "Run the task in an isolated temporary Git worktree branch (`coop/<taskId>`) outside workspaceDir.",
+        },
+        baseRef: {
+          type: "string",
+          description: "Optional Git ref/branch/commit for worktree creation (defaults to HEAD).",
         },
         sessionId: { type: "string", description: "DeepSeek DSH only: optional session ID to resume." },
         jsonEvents: { type: "boolean", description: "DeepSeek DSH only: pass --json to dsh headless." },
@@ -800,7 +961,7 @@ const TOOLS = [
   {
     name: "dispatch_dsh_task",
     description:
-      "Start a DeepSeek Harness or local LM Studio subagent task asynchronously in the background and immediately return a taskId. Poll with get_dsh_task_status and monitor in the Co-Op panel.",
+      "Start a DeepSeek Harness or OpenAI-compatible (LM Studio, Ollama, OpenRouter, custom) subagent task asynchronously in the background and immediately return a taskId. Poll with get_dsh_task_status, pass `worktree: true` for Git isolation, and monitor in the Co-Op panel.",
     inputSchema: {
       type: "object",
       properties: {
@@ -809,17 +970,25 @@ const TOOLS = [
         backend: {
           type: "string",
           enum: ["deepseek", "lmstudio"],
-          description: "Optional backend override ('deepseek' or 'lmstudio'). Defaults to panel setting.",
+          description: "Optional backend override ('deepseek' for DSH or 'lmstudio' for OpenAI-compatible endpoints). Defaults to panel setting.",
         },
         model: { type: "string", description: "Optional model ID override." },
         mode: {
           type: "string",
           enum: ["agent", "chat"],
-          description: "LM Studio only: 'agent' (workspace tools) or 'chat' (pure streaming generation).",
+          description: "OpenAI-compatible / LM Studio only: 'agent' (workspace tools) or 'chat' (pure streaming generation).",
         },
         maxTurns: {
           type: "number",
-          description: "LM Studio agent mode only: max tool-calling turns (1..30).",
+          description: "OpenAI-compatible agent mode only: max tool-calling turns (1..30).",
+        },
+        worktree: {
+          type: "boolean",
+          description: "Run the task in an isolated temporary Git worktree branch (`coop/<taskId>`) outside workspaceDir.",
+        },
+        baseRef: {
+          type: "string",
+          description: "Optional Git ref/branch/commit for worktree creation (defaults to HEAD).",
         },
         sessionId: { type: "string", description: "DeepSeek DSH only: optional session ID to resume." },
         jsonEvents: { type: "boolean", description: "DeepSeek DSH only: pass --json to dsh headless." },
@@ -828,9 +997,26 @@ const TOOLS = [
     },
   },
   {
+    name: "manage_worktree",
+    description:
+      "Inspect, merge, or discard the temporary Git worktree created for an isolated Co-Op task.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taskId: { type: "string", description: "The taskId returned by run_dsh_task or dispatch_dsh_task." },
+        action: {
+          type: "string",
+          enum: ["inspect", "merge", "discard"],
+          description: "'inspect' shows git status and unified diff; 'merge' commits and merges into the main repo; 'discard' removes the worktree and branch.",
+        },
+      },
+      required: ["taskId", "action"],
+    },
+  },
+  {
     name: "get_dsh_task_status",
     description:
-      "Check the status and output of an async DeepSeek (`dsh-*`) or LM Studio (`lms-*`) task by taskId, or list all recent Co-Op tasks if taskId is omitted.",
+      "Check the status and output of an async DeepSeek (`dsh-*`) or OpenAI-compatible / LM Studio (`lms-*`) task by taskId, or list all recent Co-Op tasks if taskId is omitted.",
     inputSchema: {
       type: "object",
       properties: {
@@ -840,7 +1026,7 @@ const TOOLS = [
   },
   {
     name: "cancel_dsh_task",
-    description: "Cancel a queued or currently running background DeepSeek (`dsh-*`) or LM Studio (`lms-*`) task by taskId.",
+    description: "Cancel a queued or currently running background DeepSeek (`dsh-*`) or OpenAI-compatible / LM Studio (`lms-*`) task by taskId.",
     inputSchema: {
       type: "object",
       properties: {
@@ -852,13 +1038,17 @@ const TOOLS = [
   {
     name: "list_lmstudio_models",
     description:
-      "Check LM Studio server connectivity (auto-starting the local server via `lms server start` if offline and enabled) and list loaded models.",
+      "Check connectivity for the configured OpenAI-compatible endpoint or LM Studio (auto-starting localhost LM Studio via `lms server start` if enabled) and list available models.",
     inputSchema: {
       type: "object",
       properties: {
         baseUrl: {
           type: "string",
-          description: "Optional LM Studio base URL override (defaults to configured URL, e.g. http://127.0.0.1:1234/v1).",
+          description: "Optional OpenAI-compatible API base URL override (defaults to configured URL, e.g. http://127.0.0.1:1234/v1).",
+        },
+        providerPreset: {
+          type: "string",
+          description: "Optional endpoint preset ID (lmstudio, ollama, vllm, openrouter, siliconflow, deepseek-api, openai, custom).",
         },
         autoStart: {
           type: "boolean",
@@ -871,7 +1061,7 @@ const TOOLS = [
     name: "open_coop_settings",
     title: "Deepseek Co-Op",
     description:
-      "Open the Deepseek Co-Op Orchestrator settings and task dashboard UI to switch between DeepSeek Harness and local LM Studio backends, select models, and monitor tasks.",
+      "Open the Deepseek Co-Op Orchestrator settings and task dashboard UI to switch between DeepSeek Harness and OpenAI-compatible backends (LM Studio, Ollama, OpenRouter, custom), configure Git worktree isolation, and manage tasks.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -907,11 +1097,12 @@ const TOOLS = [
   },
   {
     name: "app_list_lmstudio_models",
-    description: "App-only: fetch loaded models from the configured LM Studio server (auto-starting if enabled).",
+    description: "App-only: fetch models from the configured OpenAI-compatible / LM Studio endpoint.",
     inputSchema: {
       type: "object",
       properties: {
         baseUrl: { type: "string" },
+        providerPreset: { type: "string" },
         autoStart: { type: "boolean" },
       },
     },
@@ -919,7 +1110,7 @@ const TOOLS = [
   },
   {
     name: "app_save_settings",
-    description: "App-only: save Co-Op Executor backend, model, and runtime settings.",
+    description: "App-only: save Co-Op Executor backend, model, worktree, and runtime settings.",
     inputSchema: {
       type: "object",
       properties: {
@@ -927,9 +1118,11 @@ const TOOLS = [
         model: { type: "string" },
         provider: { type: "string" },
         timeoutSeconds: { type: "number" },
+        defaultWorktree: { type: "boolean" },
         dshHome: { type: "string" },
         dshBin: { type: "string" },
         apiKey: { type: "string" },
+        lmstudioPreset: { type: "string" },
         lmstudioBaseUrl: { type: "string" },
         lmstudioModel: { type: "string" },
         lmstudioMode: { type: "string", enum: ["agent", "chat"] },
@@ -954,6 +1147,31 @@ const TOOLS = [
         dshHome: { type: "string" },
         clear: { type: "boolean" },
       },
+    },
+    _meta: { ui: { visibility: ["app"] } },
+  },
+  {
+    name: "app_save_lmstudio_api_key",
+    description: "App-only: write or clear LMSTUDIO_API_KEY in the plugin .lmstudio.env file for OpenAI-compatible endpoints.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        apiKey: { type: "string" },
+        clear: { type: "boolean" },
+      },
+    },
+    _meta: { ui: { visibility: ["app"] } },
+  },
+  {
+    name: "app_manage_worktree",
+    description: "App-only: merge or discard a finished task worktree from the UI.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taskId: { type: "string" },
+        action: { type: "string", enum: ["merge", "discard"] },
+      },
+      required: ["taskId", "action"],
     },
     _meta: { ui: { visibility: ["app"] } },
   },
@@ -1004,7 +1222,7 @@ rl.on("line", async (line) => {
       sendResult(id, {
         protocolVersion: params?.protocolVersion || "2024-11-05",
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: "dsh-mcp-server", version: "0.3.1" },
+        serverInfo: { name: "dsh-mcp-server", version: "0.3.5" },
       });
     } else if (method === "ping") {
       sendResult(id, {});
@@ -1041,7 +1259,7 @@ rl.on("line", async (line) => {
       const args = params?.arguments ?? {};
 
       if (name === "run_dsh_task") {
-        const started = startCoopTask(args);
+        const started = await startCoopTask(args);
         if (started.error) {
           sendResult(id, { isError: true, content: [{ type: "text", text: started.error }] });
           return;
@@ -1049,21 +1267,103 @@ rl.on("line", async (line) => {
         const done = await started.entry.donePromise;
         sendResult(id, formatCompletedEntry(done));
       } else if (name === "dispatch_dsh_task") {
-        const started = startCoopTask(args);
+        const started = await startCoopTask(args);
         if (started.error) {
           sendResult(id, { isError: true, content: [{ type: "text", text: started.error }] });
           return;
         }
         const summary = serializeTask(started.entry);
-        const label = summary.backend === "lmstudio" ? "LM Studio" : "DSH";
+        const label = summary.backend === "lmstudio" ? formatEndpointLabel("", summary.provider) : "DSH";
+        const wtNote = summary.worktree ? ` [worktree: ${summary.worktree.branch}]` : "";
         sendResult(id, {
           content: [
             {
               type: "text",
-              text: `Dispatched ${label} task ${summary.id} (status: ${summary.status}, model: ${summary.model}) in ${summary.workspaceDir}. Poll with get_dsh_task_status.`,
+              text: `Dispatched ${label} task ${summary.id} (status: ${summary.status}, model: ${summary.model})${wtNote} in ${summary.workspaceDir}. Poll with get_dsh_task_status.`,
             },
           ],
           structuredContent: summary,
+        });
+      } else if (name === "manage_worktree") {
+        const taskId = typeof args.taskId === "string" ? args.taskId.trim() : "";
+        const action = typeof args.action === "string" ? args.action.trim() : "";
+        const entry = tasks.get(taskId);
+        if (!entry) {
+          sendResult(id, {
+            isError: true,
+            content: [{ type: "text", text: `Task '${args.taskId}' not found.` }],
+          });
+          return;
+        }
+        if (!entry.worktree) {
+          sendResult(id, {
+            isError: true,
+            content: [{ type: "text", text: `Task '${taskId}' did not use Git worktree isolation.` }],
+          });
+          return;
+        }
+        if (action === "inspect") {
+          const res = await inspectTaskWorktree(entry.worktree);
+          const text = res.ok
+            ? [
+                `Worktree for task ${taskId} (${entry.worktree.branch}, state: ${entry.worktree.state})`,
+                `Path: ${entry.worktree.worktreePath}`,
+                `Changed files (${res.changedFiles.length}): ${res.changedFiles.join(", ") || "(none)"}`,
+                res.statusShort ? `\nStatus:\n${res.statusShort}` : "",
+                res.diff ? `\nDiff:\n${res.diff}` : "",
+              ]
+                .filter(Boolean)
+                .join("\n")
+            : res.error || `Failed to inspect worktree (state: ${entry.worktree.state}).`;
+          sendResult(id, {
+            isError: !res.ok,
+            content: [{ type: "text", text }],
+            structuredContent: {
+              taskId,
+              action: "inspect",
+              worktree: serializeTask(entry).worktree,
+              ...res,
+            },
+          });
+          return;
+        }
+        if (action !== "merge" && action !== "discard") {
+          sendResult(id, {
+            isError: true,
+            content: [{ type: "text", text: "Invalid action. Must be 'inspect', 'merge', or 'discard'." }],
+          });
+          return;
+        }
+        if (entry.status === "running" || entry.status === "queued") {
+          sendResult(id, {
+            isError: true,
+            content: [{ type: "text", text: `Cannot ${action} worktree while task '${taskId}' is ${entry.status}.` }],
+          });
+          return;
+        }
+        if (entry.worktree.state !== "ready") {
+          sendResult(id, {
+            isError: true,
+            content: [{ type: "text", text: `Worktree for task '${taskId}' is already ${entry.worktree.state}.` }],
+          });
+          return;
+        }
+        const res =
+          action === "merge"
+            ? await mergeTaskWorktree(entry.worktree)
+            : await discardTaskWorktree(entry.worktree);
+        if (res.ok) {
+          entry.worktree.state = action === "merge" ? (res.merged ? "merged" : "discarded") : "discarded";
+        }
+        sendResult(id, {
+          isError: !res.ok,
+          content: [{ type: "text", text: res.ok ? res.message : res.error }],
+          structuredContent: {
+            taskId,
+            action,
+            worktree: serializeTask(entry).worktree,
+            ...res,
+          },
         });
       } else if (name === "get_dsh_task_status") {
         if (typeof args.taskId === "string" && args.taskId.trim()) {
@@ -1117,19 +1417,24 @@ rl.on("line", async (line) => {
         const settings = loadSettings();
         const targetUrl =
           typeof args.baseUrl === "string" && args.baseUrl.trim() ? args.baseUrl.trim() : settings.lmstudioBaseUrl;
+        const targetPreset =
+          normalizePreset(args.providerPreset) ||
+          (targetUrl !== settings.lmstudioBaseUrl ? detectEndpointPreset(targetUrl) : settings.lmstudioPreset);
         const shouldAutoStart =
           typeof args.autoStart === "boolean" ? args.autoStart : settings.lmstudioAutoStart !== false;
         const result = await ensureLmStudioServer({
           baseUrl: targetUrl,
           apiKey: getLmStudioApiKey(),
+          providerPreset: targetPreset,
           autoStart: shouldAutoStart,
         });
+        const endpointLabel = formatEndpointLabel(targetPreset, result.baseUrl);
         const startedTag = result.autoStarted ? " (auto-started)" : "";
         const text = result.ok
           ? result.models.length
-            ? `LM Studio (${result.baseUrl})${startedTag} loaded models:\n${result.models.map((m) => `- ${m.id}`).join("\n")}`
-            : `LM Studio (${result.baseUrl})${startedTag} is reachable, but no models are currently loaded.`
-          : `Failed to reach LM Studio (${result.baseUrl}): ${result.error}`;
+            ? `${endpointLabel} (${result.baseUrl})${startedTag} loaded models:\n${result.models.map((m) => `- ${m.id}`).join("\n")}`
+            : `${endpointLabel} (${result.baseUrl})${startedTag} is reachable, but no models are currently listed.`
+          : `Failed to reach ${endpointLabel} (${result.baseUrl}): ${result.error}`;
         sendResult(id, {
           isError: name === "list_lmstudio_models" ? !result.ok : false,
           content: [{ type: "text", text }],
@@ -1194,6 +1499,7 @@ rl.on("line", async (line) => {
           }
           writeDotEnvApiKey(targetHome, key);
         }
+        invalidateDshCatalogCache(targetHome);
         const state = getAppState();
         sendResult(id, {
           content: [
@@ -1205,6 +1511,84 @@ rl.on("line", async (line) => {
             },
           ],
           structuredContent: state,
+        });
+      } else if (name === "app_save_lmstudio_api_key") {
+        if (args.clear) {
+          writeLmStudioApiKey("");
+        } else {
+          const key = typeof args.apiKey === "string" ? args.apiKey.trim() : "";
+          if (!key) {
+            sendResult(id, {
+              isError: true,
+              content: [{ type: "text", text: "API key cannot be empty." }],
+              structuredContent: getAppState(),
+            });
+            return;
+          }
+          writeLmStudioApiKey(key);
+        }
+        const state = getAppState();
+        sendResult(id, {
+          content: [
+            {
+              type: "text",
+              text: args.clear
+                ? "Cleared LMSTUDIO_API_KEY from plugin .lmstudio.env."
+                : "Configured LMSTUDIO_API_KEY in plugin .lmstudio.env.",
+            },
+          ],
+          structuredContent: state,
+        });
+      } else if (name === "app_manage_worktree") {
+        const taskId = typeof args.taskId === "string" ? args.taskId.trim() : "";
+        const action = typeof args.action === "string" ? args.action.trim() : "";
+        const entry = tasks.get(taskId);
+        if (!entry || !entry.worktree) {
+          sendResult(id, {
+            isError: true,
+            content: [{ type: "text", text: `Worktree for task '${args.taskId}' not found.` }],
+            structuredContent: getAppState(),
+          });
+          return;
+        }
+        if (action !== "merge" && action !== "discard") {
+          sendResult(id, {
+            isError: true,
+            content: [{ type: "text", text: "Invalid action. Must be 'merge' or 'discard'." }],
+            structuredContent: getAppState(),
+          });
+          return;
+        }
+        if (entry.status === "running" || entry.status === "queued") {
+          sendResult(id, {
+            isError: true,
+            content: [{ type: "text", text: `Cannot ${action} worktree while task '${taskId}' is ${entry.status}.` }],
+            structuredContent: getAppState(),
+          });
+          return;
+        }
+        if (entry.worktree.state !== "ready") {
+          sendResult(id, {
+            isError: true,
+            content: [{ type: "text", text: `Worktree for task '${taskId}' is already ${entry.worktree.state}.` }],
+            structuredContent: getAppState(),
+          });
+          return;
+        }
+        const res =
+          action === "merge"
+            ? await mergeTaskWorktree(entry.worktree)
+            : await discardTaskWorktree(entry.worktree);
+        if (res.ok) {
+          entry.worktree.state = action === "merge" ? (res.merged ? "merged" : "discarded") : "discarded";
+        }
+        sendResult(id, {
+          isError: !res.ok,
+          content: [{ type: "text", text: res.ok ? res.message : res.error }],
+          structuredContent: {
+            ...getAppState(),
+            worktreeActionResult: res,
+          },
         });
       } else if (name === "app_cancel_task") {
         const res = cancelTaskById(args.taskId);

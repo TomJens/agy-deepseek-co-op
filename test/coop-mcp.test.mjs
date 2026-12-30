@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
@@ -9,9 +9,11 @@ import readline from "node:readline";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  detectEndpointPreset,
   ensureLmStudioServer,
   normalizeBaseUrl,
   resolveSafeWorkspacePath,
+  shouldAutoStartLms,
 } from "../skills/dsh-delegate/scripts/lmstudio-runner.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -367,7 +369,7 @@ test("MCP server end-to-end: tools, model discovery, chat/agent execution, sandb
 
   // 1. Initialize, tools/list, resources/list, resources/read
   const init = await client.request("initialize", { protocolVersion: "2024-11-05" });
-  assert.equal(init.serverInfo.version, "0.3.1");
+  assert.equal(init.serverInfo.version, "0.3.5");
 
   const toolsRes = await client.request("tools/list");
   const toolNames = toolsRes.tools.map((x) => x.name);
@@ -721,6 +723,19 @@ console.log("__DSH_CATALOG_JSON__" + JSON.stringify(payload));
   assert.notEqual(refreshed.structuredContent.cached, true);
   assert.equal(Number(fs.readFileSync(countFile, "utf8")), 2);
 
+  // Saving or clearing the API key invalidates the cached catalog for that dshHome
+  await client.callTool("app_save_api_key", { apiKey: "sk-test-catalog-invalidate", dshHome });
+  const afterKeySave = await client.callTool("app_list_dsh_catalog", { dshBin, dshHome });
+  assert.equal(afterKeySave.structuredContent.ok, true);
+  assert.notEqual(afterKeySave.structuredContent.cached, true);
+  assert.equal(Number(fs.readFileSync(countFile, "utf8")), 3);
+
+  await client.callTool("app_save_api_key", { clear: true, dshHome });
+  const afterKeyClear = await client.callTool("app_list_dsh_catalog", { dshBin, dshHome });
+  assert.equal(afterKeyClear.structuredContent.ok, true);
+  assert.notEqual(afterKeyClear.structuredContent.cached, true);
+  assert.equal(Number(fs.readFileSync(countFile, "utf8")), 4);
+
   // Error handling on non-zero exit
   const failClient = createMcpClient(dataDir, { STUB_DSH_FAIL: "1" });
   t.after(() => failClient.close());
@@ -728,4 +743,309 @@ console.log("__DSH_CATALOG_JSON__" + JSON.stringify(payload));
   assert.equal(failed.isError, false);
   assert.equal(failed.structuredContent.ok, false);
   assert.match(failed.structuredContent.error, /simulated dsh failure/);
+});
+
+test("Git worktree isolation isolates edits, supports inspect/merge/discard, and rejects non-git directories", async (t) => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-worktree-"));
+  const dataDir = path.join(tmpRoot, "data");
+  const repoDir = path.join(tmpRoot, "repo");
+  const nonGitDir = path.join(tmpRoot, "not-git");
+  fs.mkdirSync(repoDir, { recursive: true });
+  fs.mkdirSync(nonGitDir, { recursive: true });
+
+  const runGitSync = (args, cwd = repoDir) =>
+    execFileSync("git", args, { cwd, encoding: "utf8", windowsHide: true });
+
+  runGitSync(["init"]);
+  runGitSync(["config", "user.name", "Test User"]);
+  runGitSync(["config", "user.email", "test@example.com"]);
+  runGitSync(["config", "core.autocrlf", "false"]);
+  fs.writeFileSync(path.join(repoDir, "app.txt"), "original content\n", "utf8");
+  runGitSync(["add", "app.txt"]);
+  runGitSync(["commit", "-m", "initial commit"]);
+
+  let round = 1;
+  const mockServer = await createMockLmStudioServer(async (req, res, body) => {
+    if (req.method === "GET" && req.url === "/v1/models") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: "worktree-coder" }] }));
+      return;
+    }
+    if (req.method === "POST" && req.url === "/v1/chat/completions") {
+      const toolCount = body.messages.filter((m) => m.role === "tool").length;
+      if (toolCount === 0 && round === 1) {
+        sendSseChunks(res, [
+          {
+            choices: [
+              {
+                delta: {
+                  tool_calls: [
+                    {
+                      index: 0,
+                      id: "wt_1",
+                      type: "function",
+                      function: {
+                        name: "edit_file",
+                        arguments: JSON.stringify({
+                          path: "app.txt",
+                          target: "original content",
+                          replacement: "updated in worktree",
+                        }),
+                      },
+                    },
+                    {
+                      index: 1,
+                      id: "wt_2",
+                      type: "function",
+                      function: {
+                        name: "write_file",
+                        arguments: JSON.stringify({
+                          path: "new.txt",
+                          content: "created in worktree\n",
+                        }),
+                      },
+                    },
+                  ],
+                },
+                finish_reason: "tool_calls",
+              },
+            ],
+          },
+        ]);
+        return;
+      }
+      if (toolCount === 0 && round === 2) {
+        sendSseChunks(res, [
+          {
+            choices: [
+              {
+                delta: {
+                  tool_calls: [
+                    {
+                      index: 0,
+                      id: "wt_3",
+                      type: "function",
+                      function: {
+                        name: "write_file",
+                        arguments: JSON.stringify({
+                          path: "discarded.txt",
+                          content: "should not land in main repo\n",
+                        }),
+                      },
+                    },
+                  ],
+                },
+                finish_reason: "tool_calls",
+              },
+            ],
+          },
+        ]);
+        return;
+      }
+      sendSseChunks(res, [{ choices: [{ delta: { content: "Worktree task completed." }, finish_reason: "stop" }] }]);
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  const client = createMcpClient(dataDir);
+  t.after(async () => {
+    await client.close();
+    await mockServer.close();
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  });
+
+  await client.callTool("app_save_settings", {
+    backend: "lmstudio",
+    lmstudioBaseUrl: mockServer.baseUrl,
+    lmstudioMode: "agent",
+  });
+
+  // 1. Non-git directory is rejected cleanly when worktree: true
+  const nonGitRes = await client.callTool("run_dsh_task", {
+    task: "Should fail without git",
+    workspaceDir: nonGitDir,
+    backend: "lmstudio",
+    worktree: true,
+  });
+  assert.equal(nonGitRes.isError, true);
+  assert.match(nonGitRes.content[0].text, /Git repository/i);
+
+  // 2. First isolated task modifies app.txt and adds new.txt only inside worktree
+  const task1 = await client.callTool("run_dsh_task", {
+    task: "Update app.txt and create new.txt",
+    workspaceDir: repoDir,
+    backend: "lmstudio",
+    worktree: true,
+  });
+  assert.equal(task1.isError, false, task1.content?.[0]?.text);
+  const wt1 = task1.structuredContent.worktree;
+  assert.ok(wt1);
+  assert.equal(wt1.state, "ready");
+  assert.ok(wt1.branch.startsWith("coop/lms-"));
+  assert.ok(wt1.changedFiles.includes("app.txt"));
+  assert.ok(wt1.changedFiles.includes("new.txt"));
+  assert.equal(fs.existsSync(wt1.worktreePath), true);
+
+  // Main repo remains untouched until merge
+  assert.equal(fs.readFileSync(path.join(repoDir, "app.txt"), "utf8"), "original content\n");
+  assert.equal(fs.existsSync(path.join(repoDir, "new.txt")), false);
+
+  // Inspect diff before merge
+  const inspectRes = await client.callTool("manage_worktree", {
+    taskId: task1.structuredContent.id,
+    action: "inspect",
+  });
+  assert.equal(inspectRes.isError, false);
+  assert.ok(inspectRes.structuredContent.diff.includes("updated in worktree"));
+
+  // Merge worktree changes into main repo and clean up
+  const mergeRes = await client.callTool("manage_worktree", {
+    taskId: task1.structuredContent.id,
+    action: "merge",
+  });
+  assert.equal(mergeRes.isError, false, mergeRes.content?.[0]?.text);
+  assert.equal(mergeRes.structuredContent.worktree.state, "merged");
+  assert.equal(fs.readFileSync(path.join(repoDir, "app.txt"), "utf8"), "updated in worktree\n");
+  assert.equal(fs.readFileSync(path.join(repoDir, "new.txt"), "utf8"), "created in worktree\n");
+  assert.equal(fs.existsSync(wt1.worktreePath), false);
+  assert.equal(runGitSync(["branch", "--list", wt1.branch]).trim(), "");
+
+  // 3. Second isolated task discarded via UI app_manage_worktree leaves main repo untouched
+  round = 2;
+  const task2 = await client.callTool("run_dsh_task", {
+    task: "Write discarded.txt",
+    workspaceDir: repoDir,
+    backend: "lmstudio",
+    worktree: true,
+  });
+  assert.equal(task2.isError, false, task2.content?.[0]?.text);
+  const wt2 = task2.structuredContent.worktree;
+  assert.equal(wt2.state, "ready");
+  assert.equal(fs.existsSync(path.join(repoDir, "discarded.txt")), false);
+
+  const discardRes = await client.callTool("app_manage_worktree", {
+    taskId: task2.structuredContent.id,
+    action: "discard",
+  });
+  assert.equal(discardRes.isError, false);
+  assert.equal(fs.existsSync(path.join(repoDir, "discarded.txt")), false);
+  assert.equal(fs.existsSync(wt2.worktreePath), false);
+  assert.equal(runGitSync(["branch", "--list", wt2.branch]).trim(), "");
+});
+
+test("Universal OpenAI-compatible backend supports Bearer API keys, presets, Ollama auto-start bypass, and persistence", async (t) => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-openai-compat-"));
+  const dataDir = path.join(tmpRoot, "data");
+  const wsDir = path.join(tmpRoot, "workspace");
+  fs.mkdirSync(wsDir, { recursive: true });
+
+  const mockAuthServer = await createMockLmStudioServer(async (req, res) => {
+    if (req.headers.authorization !== "Bearer sk-remote-test-9999") {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: { message: "Invalid API key" } }));
+      return;
+    }
+    if (req.method === "GET" && req.url === "/v1/models") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ data: [{ id: "deepseek/deepseek-chat" }] }));
+      return;
+    }
+    if (req.method === "POST" && req.url === "/v1/chat/completions") {
+      sendSseChunks(res, [
+        { choices: [{ delta: { content: "Authenticated OK" }, finish_reason: "stop" }] },
+      ]);
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  // Ensure Ollama / non-LM-Studio presets do NOT invoke lms server start even with autoStart: true
+  const lmsMarker = path.join(tmpRoot, "lms-invoked.txt");
+  const lmsSpy = path.join(tmpRoot, "spy-lms.mjs");
+  fs.writeFileSync(
+    lmsSpy,
+    `import fs from "node:fs";
+fs.writeFileSync(${JSON.stringify(lmsMarker)}, "invoked", "utf8");
+process.exit(1);
+`,
+    "utf8"
+  );
+
+  const unusedPort = await getFreePort();
+  assert.equal(detectEndpointPreset("http://localhost:11434/v1"), "ollama");
+  assert.equal(shouldAutoStartLms("http://127.0.0.1:11434/v1", "ollama"), false);
+  assert.equal(shouldAutoStartLms("https://openrouter.ai/api/v1", "openrouter"), false);
+
+  const ollamaRes = await ensureLmStudioServer({
+    baseUrl: `http://127.0.0.1:${unusedPort}/v1`,
+    providerPreset: "ollama",
+    autoStart: true,
+    lmsBin: lmsSpy,
+  });
+  assert.equal(ollamaRes.ok, false);
+  assert.equal(ollamaRes.autoStarted, false);
+  assert.equal(fs.existsSync(lmsMarker), false);
+
+  let client = createMcpClient(dataDir);
+  t.after(async () => {
+    await client.close();
+    await mockAuthServer.close();
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  });
+
+  // Configure Bearer API key and verify masked state
+  const keySaved = await client.callTool("app_save_lmstudio_api_key", {
+    apiKey: "sk-remote-test-9999",
+  });
+  assert.notEqual(keySaved.isError, true);
+  assert.equal(keySaved.structuredContent.lmstudioApiKeyStatus.configured, true);
+  assert.equal(keySaved.structuredContent.lmstudioApiKeyStatus.masked, "sk-****9999");
+
+  await client.callTool("app_save_settings", {
+    backend: "lmstudio",
+    lmstudioPreset: "openrouter",
+    lmstudioBaseUrl: mockAuthServer.baseUrl,
+    lmstudioMode: "chat",
+    defaultWorktree: true,
+  });
+
+  const modelsRes = await client.callTool("list_lmstudio_models", {
+    baseUrl: mockAuthServer.baseUrl,
+    providerPreset: "openrouter",
+  });
+  assert.equal(modelsRes.isError, false, modelsRes.content?.[0]?.text);
+  assert.equal(modelsRes.structuredContent.models[0].id, "deepseek/deepseek-chat");
+
+  const chatRes = await client.callTool("run_dsh_task", {
+    task: "Ping with Bearer token",
+    workspaceDir: wsDir,
+    backend: "lmstudio",
+    mode: "chat",
+    worktree: false,
+  });
+  assert.equal(chatRes.isError, false, chatRes.content?.[0]?.text);
+  assert.ok(chatRes.content[0].text.includes("Authenticated OK"));
+
+  // Clearing API key causes 401 with actionable API key error
+  const keyCleared = await client.callTool("app_save_lmstudio_api_key", { clear: true });
+  assert.equal(keyCleared.structuredContent.lmstudioApiKeyStatus.configured, false);
+
+  const unauthRes = await client.callTool("list_lmstudio_models", {
+    baseUrl: mockAuthServer.baseUrl,
+    providerPreset: "openrouter",
+    autoStart: false,
+  });
+  assert.equal(unauthRes.isError, true);
+  assert.match(unauthRes.content[0].text, /401/);
+  assert.match(unauthRes.content[0].text, /check API key/i);
+
+  // Verify lmstudioPreset and defaultWorktree persist across restart
+  await client.close();
+  client = createMcpClient(dataDir);
+  const stateAfterRestart = await client.callTool("app_get_state");
+  assert.equal(stateAfterRestart.structuredContent.settings.lmstudioPreset, "openrouter");
+  assert.equal(stateAfterRestart.structuredContent.settings.defaultWorktree, true);
 });

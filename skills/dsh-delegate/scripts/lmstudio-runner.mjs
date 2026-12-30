@@ -5,6 +5,58 @@ import path from "node:path";
 
 export const DEFAULT_LMSTUDIO_BASE_URL = "http://127.0.0.1:1234/v1";
 
+export const OPENAI_ENDPOINT_PRESETS = {
+  lmstudio: {
+    id: "lmstudio",
+    label: "LM Studio",
+    baseUrl: DEFAULT_LMSTUDIO_BASE_URL,
+    isLocal: true,
+    supportsLmsAutoStart: true,
+  },
+  ollama: {
+    id: "ollama",
+    label: "Ollama",
+    baseUrl: "http://127.0.0.1:11434/v1",
+    isLocal: true,
+    supportsLmsAutoStart: false,
+  },
+  vllm: {
+    id: "vllm",
+    label: "vLLM / llama.cpp",
+    baseUrl: "http://127.0.0.1:8000/v1",
+    isLocal: true,
+    supportsLmsAutoStart: false,
+  },
+  openrouter: {
+    id: "openrouter",
+    label: "OpenRouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    isLocal: false,
+    supportsLmsAutoStart: false,
+  },
+  siliconflow: {
+    id: "siliconflow",
+    label: "SiliconFlow",
+    baseUrl: "https://api.siliconflow.cn/v1",
+    isLocal: false,
+    supportsLmsAutoStart: false,
+  },
+  "deepseek-api": {
+    id: "deepseek-api",
+    label: "DeepSeek API",
+    baseUrl: "https://api.deepseek.com/v1",
+    isLocal: false,
+    supportsLmsAutoStart: false,
+  },
+  openai: {
+    id: "openai",
+    label: "OpenAI",
+    baseUrl: "https://api.openai.com/v1",
+    isLocal: false,
+    supportsLmsAutoStart: false,
+  },
+};
+
 const SKIP_DIRS = new Set([".git", "node_modules", ".next", "dist"]);
 const MAX_LIST_FILES = 200;
 const MAX_READ_LINES = 250;
@@ -79,12 +131,16 @@ function linkAbortSignals(outerSignal, timeoutMs) {
   return { signal: controller.signal, cleanup };
 }
 
-function formatFetchError(err) {
-  const msg = err?.message || "Failed to connect to LM Studio";
+function formatFetchError(err, baseUrl = "") {
+  const msg = err?.message || "Failed to connect to API endpoint";
   const code = err?.cause?.code || err?.code || "";
   const causeMsg = err?.cause?.message || "";
   if (code === "ECONNREFUSED") {
-    return `${msg} (ECONNREFUSED: LM Studio local server is not running)`;
+    const { isLocal } = baseUrl ? parseLocalEndpoint(baseUrl) : { isLocal: true };
+    if (isLocal) {
+      return `${msg} (ECONNREFUSED: local server at ${baseUrl || "endpoint"} is not running)`;
+    }
+    return `${msg} (ECONNREFUSED)`;
   }
   const detail = [code, causeMsg && causeMsg !== msg ? causeMsg : ""].filter(Boolean).join(": ");
   return detail ? `${msg} (${detail})` : msg;
@@ -101,6 +157,53 @@ export function parseLocalEndpoint(baseUrl) {
   } catch {
     return { isLocal: false, port: 1234 };
   }
+}
+
+function canonicalEndpointForCompare(baseUrl) {
+  const normalized = normalizeBaseUrl(baseUrl);
+  try {
+    const parsed = new URL(normalized);
+    const host = parsed.hostname.toLowerCase();
+    if (host === "localhost" || host === "::1" || host === "[::1]") {
+      parsed.hostname = "127.0.0.1";
+    }
+    return parsed.toString().replace(/\/+$/, "").toLowerCase();
+  } catch {
+    return normalized.toLowerCase();
+  }
+}
+
+export function detectEndpointPreset(baseUrl) {
+  const target = canonicalEndpointForCompare(baseUrl);
+  for (const preset of Object.values(OPENAI_ENDPOINT_PRESETS)) {
+    if (canonicalEndpointForCompare(preset.baseUrl) === target) {
+      return preset.id;
+    }
+  }
+  return "custom";
+}
+
+export function shouldAutoStartLms(baseUrl, providerPreset = "") {
+  if (!parseLocalEndpoint(baseUrl).isLocal) return false;
+  const preset = typeof providerPreset === "string" ? providerPreset.trim().toLowerCase() : "";
+  if (
+    preset === "ollama" ||
+    preset === "vllm" ||
+    preset === "openrouter" ||
+    preset === "siliconflow" ||
+    preset === "deepseek-api" ||
+    preset === "openai"
+  ) {
+    return false;
+  }
+  if (preset === "lmstudio") {
+    return true;
+  }
+  const detected = detectEndpointPreset(baseUrl);
+  if (detected === "ollama" || detected === "vllm") {
+    return false;
+  }
+  return true;
 }
 
 function resolveLmsBin(customBin = "") {
@@ -199,11 +302,12 @@ export async function listLmStudioModels({ baseUrl, apiKey = "", timeoutMs = 500
     });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
+      const authHint = res.status === 401 || res.status === 403 ? " (check API key)" : "";
       return {
         ok: false,
         baseUrl: normalized,
         models: [],
-        error: `HTTP ${res.status}${body ? `: ${body.slice(0, 200)}` : ""}`,
+        error: `HTTP ${res.status}${authHint}${body ? `: ${body.slice(0, 200)}` : ""}`,
       };
     }
     const json = await res.json();
@@ -220,7 +324,7 @@ export async function listLmStudioModels({ baseUrl, apiKey = "", timeoutMs = 500
       ok: false,
       baseUrl: normalized,
       models: [],
-      error: formatFetchError(err),
+      error: formatFetchError(err, normalized),
     };
   } finally {
     cleanup();
@@ -232,6 +336,7 @@ export async function ensureLmStudioServer({
   apiKey = "",
   autoStart = true,
   lmsBin = "",
+  providerPreset = "",
   onLog = () => {},
   probeTimeoutMs = 3000,
   waitReadyMs = 8000,
@@ -242,8 +347,7 @@ export async function ensureLmStudioServer({
     return { ...initialProbe, autoStarted: false };
   }
 
-  const endpoint = parseLocalEndpoint(normalized);
-  if (!autoStart || !endpoint.isLocal) {
+  if (!autoStart || !shouldAutoStartLms(normalized, providerPreset)) {
     return { ...initialProbe, autoStarted: false };
   }
 
@@ -657,7 +761,8 @@ async function streamChatCompletion({ baseUrl, apiKey, payload, signal, onTextDe
 
   if (!res.ok) {
     const errBody = await res.text().catch(() => "");
-    throw new Error(`LM Studio HTTP ${res.status}: ${errBody.slice(0, 400) || res.statusText}`);
+    const authHint = res.status === 401 || res.status === 403 ? " (check API key)" : "";
+    throw new Error(`OpenAI-compatible API HTTP ${res.status}${authHint}: ${errBody.slice(0, 400) || res.statusText}`);
   }
 
   const contentType = (res.headers.get("content-type") || "").toLowerCase();
@@ -784,12 +889,25 @@ function summarizeToolCall(name, rawArgs) {
   return detail ? `${name}(${detail})` : `${name}()`;
 }
 
+function formatEndpointLogLabel(endpoint, baseUrl, providerPreset) {
+  const presetKey = typeof providerPreset === "string" ? providerPreset.trim().toLowerCase() : "";
+  if (presetKey && OPENAI_ENDPOINT_PRESETS[presetKey]) {
+    return OPENAI_ENDPOINT_PRESETS[presetKey].label;
+  }
+  const detected = detectEndpointPreset(baseUrl);
+  if (detected && detected !== "custom" && OPENAI_ENDPOINT_PRESETS[detected]) {
+    return OPENAI_ENDPOINT_PRESETS[detected].label;
+  }
+  return endpoint.isLocal ? "LM Studio" : "OpenAI-Compatible";
+}
+
 export async function runLmStudioTask({
   task,
   workspaceDir,
   baseUrl = DEFAULT_LMSTUDIO_BASE_URL,
   model = "",
   apiKey = "",
+  providerPreset = "",
   mode = "agent",
   maxTurns = 10,
   autoStart = true,
@@ -807,38 +925,45 @@ export async function runLmStudioTask({
   }
 
   const normalizedUrl = normalizeBaseUrl(baseUrl);
+  const endpoint = parseLocalEndpoint(normalizedUrl);
+  const endpointLabel = formatEndpointLogLabel(endpoint, normalizedUrl, providerPreset);
   const { signal: combinedSignal, cleanup } = linkAbortSignals(signal, timeoutMs);
 
   try {
-    const ensured = await ensureLmStudioServer({
-      baseUrl: normalizedUrl,
-      apiKey,
-      autoStart,
-      lmsBin,
-      onLog,
-    });
-    if (!ensured.ok) {
-      throw new Error(`Cannot reach LM Studio at ${normalizedUrl}: ${ensured.error}`);
-    }
+    const explicitModel =
+      typeof model === "string" && model.trim() && model.trim().toLowerCase() !== "auto" ? model.trim() : "";
+    let resolvedModel = explicitModel;
 
-    let resolvedModel = typeof model === "string" ? model.trim() : "";
-    if (!resolvedModel || resolvedModel.toLowerCase() === "auto") {
-      if (!ensured.models.length) {
-        throw new Error(`LM Studio at ${normalizedUrl} has no loaded models. Load a model in LM Studio first.`);
+    if (endpoint.isLocal || !explicitModel) {
+      const ensured = await ensureLmStudioServer({
+        baseUrl: normalizedUrl,
+        apiKey,
+        autoStart,
+        lmsBin,
+        providerPreset,
+        onLog,
+      });
+      if (!ensured.ok) {
+        throw new Error(`Cannot reach API endpoint at ${normalizedUrl}: ${ensured.error}`);
       }
-      resolvedModel = ensured.models[0].id;
+      if (!resolvedModel) {
+        if (!ensured.models.length) {
+          throw new Error(`No models listed at ${normalizedUrl}. Load a model or enter a Model ID explicitly.`);
+        }
+        resolvedModel = ensured.models[0].id;
+      }
     }
 
     const activeMode = mode === "chat" ? "chat" : "agent";
     const clampedMaxTurns = Math.max(1, Math.min(30, Math.round(Number(maxTurns) || 10)));
 
     if (activeMode === "chat") {
-      onLog(`[LM Studio · chat · ${resolvedModel}]\n`);
+      onLog(`[${endpointLabel} · chat · ${resolvedModel}]\n`);
       const messages = [
         {
           role: "system",
           content:
-            "You are a concise local coding subagent. Complete the requested generation, refactoring, or analysis directly and accurately without filler.",
+            "You are a focused coding subagent. Complete the requested generation, refactoring, or analysis directly and accurately without filler.",
         },
         { role: "user", content: task },
       ];
@@ -857,7 +982,7 @@ export async function runLmStudioTask({
       {
         role: "system",
         content: [
-          "You are a focused local coding subagent operating inside the workspace directory.",
+          "You are a focused coding subagent operating inside the workspace directory.",
           `Workspace root: ${workspaceDir}`,
           "Use the provided tools to inspect files, make minimal targeted edits, and verify with run_command when requested.",
           "Stay strictly within the workspace, avoid guessing file contents, and summarize the exact files changed and checks run at the end.",

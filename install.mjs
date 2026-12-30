@@ -80,7 +80,7 @@ fs.writeFileSync(
   "utf8"
 );
 
-console.log(`Installed deepseek-co-op v0.3.1 to: ${targetPluginDir}`);
+console.log(`Installed deepseek-co-op v0.3.5 to: ${targetPluginDir}`);
 console.log(`Configured MCP server using node: ${process.execPath}`);
 console.log(
   `DSH_BIN=${dshBin}${dshHome ? `, DSH_HOME=${dshHome}` : " (DSH_HOME defaults to ~/.dsh-headless)"}${model ? `, DSH_MODEL=${model}` : ""}${backend ? `, DSH_DEFAULT_BACKEND=${backend}` : ""}${lmstudioUrl ? `, LMSTUDIO_BASE_URL=${lmstudioUrl}` : ""}${lmstudioModel ? `, LMSTUDIO_MODEL=${lmstudioModel}` : ""}`
