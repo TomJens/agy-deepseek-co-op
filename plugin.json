@@ -1,13 +1,13 @@
 {
   "name": "deepseek-co-op",
   "displayName": "Deepseek Co-Op",
-  "description": "Orchestrator-style Gemini (Planner & Reviewer) + Dual-Backend Executor plugin supporting DeepSeek Harness (dsh) and local LM Studio models as peer Subagents with always-on routing rules, async MCP tools, and a unified settings & task monitor dashboard.",
+  "description": "Orchestrator-style Gemini (Planner & Reviewer) + Dual-Backend Executor plugin supporting DeepSeek Harness (dsh, with dynamic provider/model catalog discovery) and universal OpenAI-compatible endpoints (LM Studio, Ollama, vLLM, OpenRouter, SiliconFlow, DeepSeek API, OpenAI, custom), with optional Git worktree isolation, sync/async MCP tools, and a unified settings & task monitor dashboard.",
   "version": "0.3.5",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Open the Deepseek Co-Op settings dashboard to switch between DeepSeek and local LM Studio models.",
-    "Plan this feature step by step under docs/dsh-plan/, dispatch coding to DeepSeek or LM Studio, and review the diff.",
-    "List loaded LM Studio models and run a local subagent task to generate unit tests.",
-    "Check the status of all running DeepSeek and LM Studio tasks and verify the completed changes."
+    "Open the Deepseek Co-Op settings dashboard to switch between DeepSeek Harness and OpenAI-compatible endpoints.",
+    "Plan this feature step by step under docs/dsh-plan/, dispatch coding in an isolated Git worktree, and inspect the diff before merging.",
+    "List available models on my configured OpenAI-compatible endpoint and run a subagent task to generate unit tests.",
+    "Check the status of all running DeepSeek and OpenAI-compatible tasks and verify the completed changes."
   ]
 }

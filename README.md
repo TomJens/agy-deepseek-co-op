@@ -5,12 +5,15 @@
 <h1 align="center">Deepseek Co-Op</h1>
 
 <p align="center">
-  <strong>Orchestrator-style Antigravity plugin pairing Gemini (Planner &amp; Reviewer) with DeepSeek Harness &amp; local LM Studio (Peer Subagent Executors)</strong>
+  <strong>Orchestrator-style Antigravity plugin that pairs Gemini (Planner and Reviewer) with DeepSeek Harness and OpenAI-compatible backends</strong>
 </p>
 
 <p align="center">
   <a href="https://github.com/TomJens/agy-deepseek-co-op/releases">
     <img src="https://img.shields.io/github/v/release/TomJens/agy-deepseek-co-op?style=flat-square&label=version&color=38bdf8" alt="version" />
+  </a>
+  <a href="https://github.com/TomJens/agy-deepseek-co-op/actions/workflows/test.yml">
+    <img src="https://github.com/TomJens/agy-deepseek-co-op/actions/workflows/test.yml/badge.svg" alt="CI" />
   </a>
   <a href="https://github.com/TomJens/agy-deepseek-co-op/stargazers">
     <img src="https://img.shields.io/github/stars/TomJens/agy-deepseek-co-op?style=flat-square&color=f59e0b" alt="stars" />
@@ -24,67 +27,100 @@
 </p>
 
 <p align="center">
-  English · <a href="./README.zh-CN.md">简体中文</a> · <a href="#features">Features</a> · <a href="#installation">Quick Start</a> · <a href="#directory-structure">Directory Structure</a>
+  English · <a href="./README.zh-CN.md">简体中文</a> · <a href="#features">Features</a> · <a href="#mcp-tools">MCP Tools</a> · <a href="#installation">Quick Start</a> · <a href="#testing">Testing</a> · <a href="#directory-structure">Directory Structure</a>
 </p>
 
 ---
 
-An Orchestrator-style Antigravity plugin pairing **Gemini (Planner & Reviewer)** with two peer Subagent backends — **DeepSeek Harness (`dsh`)** and **local LM Studio**:
+Deepseek Co-Op is an Antigravity plugin for orchestrator-style development. It pairs **Gemini (Planner and Reviewer)** with two peer subagent backends: **DeepSeek Harness (`dsh`)** and **OpenAI-compatible endpoints** (LM Studio, Ollama, vLLM, llama.cpp, OpenRouter, SiliconFlow, DeepSeek API, OpenAI, and custom URLs).
 
-- **Selective 3-Way Orchestrator Rule (`rules/AGENTS.md`)**: Gemini handles lightweight edits (1–2 files, small fixes, configs, docs) directly in Antigravity, routes **large multi-file implementations** to DeepSeek, and routes **bounded local/privacy tasks** (unit tests, boilerplate, local summaries) to LM Studio, then reviews `git diff` and runs verification.
-- **Built-in MCP App Settings & Unified Task Dashboard**: Open **Deepseek Co-Op** from Antigravity's left sidebar or side pane `+` menu to toggle delegation **Active / Paused** in one click, switch **DeepSeek (DSH) / LM Studio (Local)** backends, auto-detect loaded LM Studio models (`list_lmstudio_models`), switch UI language (`中文 / EN`), auto-configure your DeepSeek API key, and monitor or cancel both `dsh-*` and `lms-*` tasks with live streaming logs.
-- **Sync & Async Delegation + Per-Call Routing**: Includes `run_dsh_task` (sync), `dispatch_dsh_task` / `get_dsh_task_status` / `cancel_dsh_task` (async background execution), and `list_lmstudio_models`, with optional per-call `backend: "deepseek" | "lmstudio"` and `mode: "agent" | "chat"` overrides.
+- **3-Way Routing Rules ([`rules/AGENTS.md`](./rules/AGENTS.md))**: Antigravity edits small tasks directly (one or two files, minor fixes, configs, docs). DeepSeek Harness handles large multi-file features and refactors. OpenAI-compatible endpoints handle bounded tasks, local privacy workloads, and remote API subtasks. Gemini then inspects `git diff` and runs tests.
+- **Built-in Dashboard ([`settings.html`](./skills/dsh-delegate/resources/settings.html))**: Open **Deepseek Co-Op** from the left sidebar or the side-pane `+` menu. You can switch delegation between Active and Paused, pick a backend and endpoint preset, refresh DSH and OpenAI-compatible model lists, save masked API keys, enable default Git worktree isolation, switch UI language (`中文 / EN`), read live task logs, cancel tasks, and merge or discard worktrees.
+- **Sync, Async, and Worktree Workflows**: Model Context Protocol (MCP) tools support synchronous calls, background execution, per-call backend selection, and isolated Git branches (`coop/<taskId>`).
 
 ## Features
 
-- **Zero external dependencies**: Pure Node.js standard library MCP server, SSE LM Studio runner, and self-contained MCP App HTML UI.
-- **Peer LM Studio Local Subagent (`lmstudio-runner.mjs`)**: Connects directly to LM Studio's OpenAI-compatible API (`http://127.0.0.1:1234/v1`) with two modes:
-  - **`agent` mode**: Lightweight 5-tool workspace-sandboxed agent loop (`list_files`, `read_file`, `write_file`, `edit_file`, `run_command`) tailored for 7B–26B local models.
-  - **`chat` mode**: Pure streaming generation with zero tool overhead.
-- **Single-GPU Serial Queue**: Automatically queues concurrent local LM Studio dispatches (`queued` → `running`) to protect single-GPU VRAM (e.g. 16GB cards) from OOM crashes while keeping DeepSeek cloud tasks unblocked.
-- **One-click pause switch**: Toggle Co-Op OFF in the panel header anytime; the MCP server enforces a hard guard across both backends and instructs Antigravity to handle tasks locally.
-- **Dynamic model selection & auto-discovery**: Runtime `--patch` overlay for `dsh` models, plus one-click `GET /v1/models` detection and auto-first-model fallback for LM Studio.
-- **Workspace-scoped safety**: Keeps `dsh` `sandbox-policy` at `workspace-write` (`approval.policy: never`), and enforces strict symlink-safe `workspaceDir` containment on every LM Studio tool call.
+- **Zero runtime dependencies**: The stdio MCP server, OpenAI-compatible runner, Git worktree manager, and settings UI use only the Node.js standard library.
+- **Dynamic DSH catalog ([`dsh-catalog-probe.mjs`](./skills/dsh-delegate/scripts/dsh-catalog-probe.mjs))**: The server probes active and configurable `dsh` providers and models through a runtime `--patch` file. It caches the catalog and populates the provider and model pickers in the dashboard.
+- **Universal OpenAI-compatible backend ([`lmstudio-runner.mjs`](./skills/dsh-delegate/scripts/lmstudio-runner.mjs))**:
+  - Built-in presets cover `LM Studio` (`http://127.0.0.1:1234/v1`), `Ollama` (`http://127.0.0.1:11434/v1`), `vLLM / llama.cpp` (`http://127.0.0.1:8000/v1`), `OpenRouter`, `SiliconFlow`, `DeepSeek API`, `OpenAI`, and `custom`.
+  - Optional Bearer API keys save to `${PLUGIN_DATA}/.lmstudio.env`.
+  - Offline localhost LM Studio endpoints can start automatically with `lms server start` when enabled.
+  - **`agent` mode** gives a 5-tool loop (`list_files`, `read_file`, `write_file`, `edit_file`, `run_command`) built for 7B to 26B local models and remote models.
+  - **`chat` mode** streams text or code output with no tool overhead.
+- **Local serial queue and remote concurrency**: Local endpoints run one task at a time (`queued` to `running`) to protect single-GPU VRAM. Remote OpenAI-compatible endpoints run concurrently without blocking DeepSeek Harness tasks.
+- **Git worktree isolation ([`git-worktree.mjs`](./skills/dsh-delegate/scripts/git-worktree.mjs))**: Pass `worktree: true` or turn on the default setting to isolate edits on a temporary `coop/<taskId>` branch under `${PLUGIN_DATA}/worktrees/`. Review changes with `manage_worktree` (`inspect`), then apply them with `merge` or remove them with `discard`.
+- **One-click pause switch**: Turn Co-Op off in the dashboard header at any time. The MCP server blocks both backends and tells Antigravity to do the task directly.
+- **Workspace containment**: DeepSeek Harness uses [`headless-safe.patch.yml`](./skills/dsh-delegate/resources/headless-safe.patch.yml) to keep `sandbox-policy` at `workspace-write` with `approval.policy: never`. The OpenAI-compatible runner checks every file path and symlink against the active `workspaceDir` or worktree root.
+
+## MCP Tools
+
+| Tool | Purpose |
+| :--- | :--- |
+| `open_coop_settings` | Opens the Deepseek Co-Op dashboard in Antigravity |
+| `run_dsh_task` | Runs a task synchronously on `deepseek` or `lmstudio`, with optional `worktree: true` |
+| `dispatch_dsh_task` | Starts a background task and returns a `dsh-*` or `lms-*` task ID |
+| `get_dsh_task_status` | Reads status and output for one task, or lists recent tasks |
+| `cancel_dsh_task` | Cancels a queued or running task |
+| `manage_worktree` | Runs `inspect`, `merge`, or `discard` on a task worktree branch |
+| `list_lmstudio_models` | Checks connectivity for the OpenAI-compatible endpoint and lists models |
 
 ## Prerequisites
 
 1. [Antigravity](https://antigravity.google/)
-2. Node.js 18+
-3. Either or both Executor backends:
-   - **DeepSeek Harness**: `dsh` CLI (or `DSH Desktop` bundled CLI) + a DeepSeek API key
-   - **LM Studio (Local)**: [LM Studio](https://lmstudio.ai/) with the local server enabled (default `http://127.0.0.1:1234/v1`) and a model loaded
+2. Node.js 18 or newer
+3. Git (required only when you use `worktree: true`)
+4. One or both Executor backends:
+   - **DeepSeek Harness**: `dsh` CLI (or the bundled `DSH Desktop` CLI) and a DeepSeek API key
+   - **OpenAI-compatible endpoint**: [LM Studio](https://lmstudio.ai/), Ollama, vLLM, llama.cpp, or a remote API (OpenRouter, SiliconFlow, DeepSeek API, OpenAI, or custom)
 
 ## Installation
 
-1. Clone this repository:
+1. Clone this repository.
    ```bash
    git clone https://github.com/TomJens/agy-deepseek-co-op.git
    cd agy-deepseek-co-op
    ```
 
-2. Run the zero-dependency installer:
+2. Run the installer. It copies the plugin to `~/.gemini/config/plugins/deepseek-co-op` and writes `${PLUGIN_ROOT}` and `${PLUGIN_DATA}` into `mcp_config.json`.
    ```bash
    node install.mjs
    ```
 
-   Optional flags:
+   Optional flags configure default environment variables:
    ```bash
-   node install.mjs --dsh-bin "D:\DSH Desktop\resources\runtime\cli\bin\dsh.cmd" --dsh-home "E:\dsh-headless" --model "deepseek-flash" --backend "lmstudio" --lmstudio-url "http://127.0.0.1:1234/v1"
+   node install.mjs --dsh-bin "D:\DSH Desktop\resources\runtime\cli\bin\dsh.cmd" --dsh-home "E:\dsh-headless" --model "deepseek-flash" --backend "lmstudio" --lmstudio-url "http://127.0.0.1:1234/v1" --lmstudio-model "your-model-id"
    ```
 
-3. Configure your DeepSeek API key (either way):
-   - **In-UI auto-setup (recommended)**: Open **Deepseek Co-Op** from the sidebar or side pane `+` menu and paste your `sk-...` key into the **DeepSeek API key** field. It automatically writes `DEEPSEEK_API_KEY` into `<DSH_HOME>/.env`, clears the input field, and shows a masked status indicator.
-   - **Manual setup**: Create `~/.dsh-headless/.env` (or `<your-DSH_HOME>/.env`) with:
+   Supported flags: `--dsh-bin`, `--dsh-home`, `--model`, `--backend`, `--lmstudio-url`, and `--lmstudio-model`.
+
+3. Configure API keys as needed.
+   - **DeepSeek API key (dashboard)**: Open **Deepseek Co-Op** and paste your `sk-...` key into **DeepSeek API key**. The server writes `DEEPSEEK_API_KEY` to `<DSH_HOME>/.env`, clears the input box, and displays a masked suffix.
+   - **DeepSeek API key (manual)**: Add this line to `~/.dsh-headless/.env` (or your custom `<DSH_HOME>/.env`).
      ```env
      DEEPSEEK_API_KEY=sk-your-key-here
      ```
+   - **OpenAI-compatible API key (optional)**: For remote APIs or protected servers, paste the Bearer key in the dashboard. The server saves `LMSTUDIO_API_KEY` in `${PLUGIN_DATA}/.lmstudio.env`.
 
-4. Open **Deepseek Co-Op** from the sidebar or side pane `+` menu to select your Executor model, toggle Co-Op ON/OFF, and start coding.
+4. Open **Deepseek Co-Op** from the sidebar or side-pane `+` menu, pick your backend and model, and start work.
+
+## Testing
+
+Run the end-to-end test suite with Node.js. It uses zero external dependencies and runs 6 tests covering path safety, MCP dispatch, LM Studio auto-start, DSH catalog probing, Git worktree isolation, and OpenAI-compatible presets and keys.
+
+```bash
+node --test test/coop-mcp.test.mjs
+```
+
+GitHub Actions runs this suite and `node --check install.mjs` on Ubuntu, macOS, and Windows with Node.js 20 and 22.
 
 ## Directory Structure
 
 ```text
 agy-deepseek-co-op/
+├── .github/
+│   └── workflows/
+│       └── test.yml
 ├── assets/
 │   └── logo.svg
 ├── plugin.json
@@ -95,13 +131,17 @@ agy-deepseek-co-op/
 ├── README.zh-CN.md
 ├── rules/
 │   └── AGENTS.md
-└── skills/
-    └── dsh-delegate/
-        ├── SKILL.md
-        ├── resources/
-        │   ├── headless-safe.patch.yml
-        │   └── settings.html
-        └── scripts/
-            ├── dsh-mcp-server.mjs
-            └── lmstudio-runner.mjs
+├── skills/
+│   └── dsh-delegate/
+│       ├── SKILL.md
+│       ├── resources/
+│       │   ├── headless-safe.patch.yml
+│       │   └── settings.html
+│       └── scripts/
+│           ├── dsh-catalog-probe.mjs
+│           ├── dsh-mcp-server.mjs
+│           ├── git-worktree.mjs
+│           └── lmstudio-runner.mjs
+└── test/
+    └── coop-mcp.test.mjs
 ```

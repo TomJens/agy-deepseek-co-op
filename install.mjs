@@ -36,7 +36,7 @@ function parseArgs(argv) {
 function copyDir(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
   for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-    if (entry.name === ".git" || entry.name === "node_modules" || entry.name === "test") continue;
+    if (entry.name === ".git" || entry.name === ".github" || entry.name === "node_modules" || entry.name === "test" || entry.name === "GEMINI.md") continue;
     const srcPath = path.join(src, entry.name);
     const destPath = path.join(dest, entry.name);
     if (entry.isDirectory()) {
